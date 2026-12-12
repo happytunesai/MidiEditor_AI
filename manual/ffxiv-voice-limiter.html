@@ -236,15 +236,15 @@ A compact ~120&times;25&nbsp;px LED-style widget that sits next to the
 <h2 id="lane">The voice-load lane</h2>
 
 <p>
-A companion lane to the existing velocity strip, toggled from <b>View &rarr; Show Voice Lane</b>
+A companion lane to the existing velocity strip, toggled from <b>View &rarr; Show FFXIV Voice Lane</b>
 (or by clicking the toolbar gauge):
 </p>
 
 <div class="figure">
 <a href="screenshots/show_voice_lane.png" class="lightbox-link">
-<img src="screenshots/show_voice_lane.png" alt="View menu &rarr; Show Voice Lane toggle" loading="lazy">
+<img src="screenshots/show_voice_lane.png" alt="View menu &rarr; Show FFXIV Voice Lane toggle" loading="lazy">
 </a>
-<p class="caption"><b>View &rarr; Show Voice Lane</b> - the same toggle is fired by clicking the toolbar gauge.</p>
+<p class="caption"><b>View &rarr; Show FFXIV Voice Lane</b> - the same toggle is fired by clicking the toolbar gauge.</p>
 </div>
 
 <ul>
@@ -316,34 +316,25 @@ CH9 is counted exactly like every other channel; no special-casing.
 
 <h2 id="settings">Settings</h2>
 
-<p><b>Settings &rarr; MIDI &rarr; FFXIV &rarr; Voice Limiter</b>:</p>
+<p><b>Settings &rarr; MIDI I/O &rarr; FluidSynth &rarr; FFXIV Voice Limiter</b>:</p>
 
 <div class="figure">
 <a href="screenshots/ffxiv_voice_limiter_ffxiv_mode.png" class="lightbox-link">
-<img src="screenshots/ffxiv_voice_limiter_ffxiv_mode.png" alt="FFXIV Voice Limiter settings group, auto-bound to FFXIV SoundFont Mode" loading="lazy">
+<img src="screenshots/ffxiv_voice_limiter_ffxiv_mode.png" alt="The FFXIV Voice Limiter list in the FluidSynth settings, set to Auto (follow FFXIV Mode)" loading="lazy">
 </a>
-<p class="caption">The Voice Limiter group sits inside the FFXIV settings block and auto-binds to FFXIV SoundFont Mode - turn FFXIV Mode on and the analyser plus both visualisers come along; turn it off and they go away again. A manual override is remembered per install.</p>
+<p class="caption">The <i>FFXIV Voice Limiter</i> list sits in the FluidSynth settings, below FFXIV SoundFont Mode. On <i>Auto</i> it follows that mode - turn FFXIV SoundFont Mode on and the analyser plus both visualisers come along; turn it off and they go away again.</p>
 </div>
 
 <table class="info-table">
-<thead><tr><th>Setting</th><th>Default</th><th>Notes</th></tr></thead>
+<thead><tr><th>Choice</th><th>What it does</th></tr></thead>
 <tbody>
-<tr>
-  <td>Enable Voice Awareness widgets</td>
-  <td>On (when FFXIV Mode is on)</td>
-  <td>Auto-bound to FFXIV SoundFont Mode the same way the bard-accurate-mode auto-bind
-    works. Manually unchecking it while FFXIV Mode is on persists the
-    OFF choice (<code>FFXIV/voiceLimiter/userOverride = "off"</code>); clearing the override or
-    a fresh install restores the auto-bound behaviour.</td>
-</tr>
-<tr><td>Voice ceiling</td><td>16</td><td>Read-only - matches the game.</td></tr>
-<tr><td>Yellow-warn threshold</td><td>13</td><td>Spinner 1-15.</td></tr>
-<tr><td>Note-rate ceiling</td><td>14 notes/s</td><td>Read-only.</td></tr>
-<tr><td>Note-rate window</td><td>250&nbsp;ms</td><td>Spinner 100-1000&nbsp;ms.</td></tr>
+<tr><td>Auto (follow FFXIV Mode)</td><td>The default. The voice load is analysed while FFXIV SoundFont Mode is on.</td></tr>
+<tr><td>Always On</td><td>The voice load is always analysed, with any SoundFont.</td></tr>
+<tr><td>Always Off</td><td>The voice load is not analysed.</td></tr>
 </tbody>
 </table>
 
-<p>All persisted under <code>FFXIV/voiceLimiter/*</code>.</p>
+<p>The choice is remembered.</p>
 
 <hr>
 

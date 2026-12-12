@@ -1,0 +1,700 @@
+{
+  "language": "zh_CN",
+  "page": "native-models.html",
+  "segments": [
+    {
+      "source": "Models on This PC | MidiEditor AI Manual",
+      "translation": "",
+      "context": "title"
+    },
+    {
+      "source": "&#x1F4E6; Models on This PC",
+      "translation": "",
+      "context": "h1"
+    },
+    {
+      "source": "The models behind <a href=\"midicreator.html\">MidiCreator</a>, <a href=\"song-plan.html\">Song Plan</a> and <a href=\"transcribe.html\">Transcribe</a> can run inside the editor itself. <b>Models&hellip;</b> opens the model manager, where you choose which ones to download.",
+      "translation": "",
+      "context": "p",
+      "hints": {
+        "Models": [
+          "模型"
+        ]
+      }
+    },
+    {
+      "source": "What it is, and how to open it",
+      "translation": "",
+      "context": "h2"
+    },
+    {
+      "source": "A model on this PC needs no Python, no server and no account, spends no quota, and sends nothing anywhere: the music you give it and the recording you transcribe stay on the machine. The editor runs the models with ONNX Runtime, on the processor or on the graphics card.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F4A1; <b>Find it in:</b> the button <b>Models&hellip;</b> next to the model list of the <b>MidiCreator</b>, <b>Song Plan</b> and <b>Transcribe</b> tabs, and in <a href=\"midipilot-settings.html#midi-models\">Settings &rarr; MIDI Models</a>, which also shows the models folder and the runtime. Nothing is bundled with the editor and nothing is downloaded unasked - the models and the runtime they run on are fetched when you ask for them.",
+      "translation": "",
+      "context": "p",
+      "hints": {
+        "Models": [
+          "模型"
+        ],
+        "MidiCreator": [
+          "MidiCreator"
+        ],
+        "Song Plan": [
+          "歌曲规划"
+        ],
+        "Transcribe": [
+          "转录"
+        ]
+      }
+    },
+    {
+      "source": "The Native models window opened from the Transcribe tab: the box Where to start, the models with what they are for, author, size, license and status (installed or available), the recommended ones in bold, the selected model's description below the list, and the Download, Delete, Hugging Face page and folder buttons",
+      "translation": "",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Opened from the Transcribe tab: its models come first, the recommended ones are bold, and the line under the list explains the selected one and where it appears in the editor.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "The runtime",
+      "translation": "",
+      "context": "h2"
+    },
+    {
+      "source": "The models run on ONNX Runtime, a library by Microsoft. It is not part of the editor's download, so nobody who does not use models on their PC has to fetch it. The row at the top of the model manager says what is installed and offers what is missing:",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "<b>Download runtime</b> fetches the runtime for the processor - a small download, once.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "<b>With graphics card support</b> or <b>Add graphics card support</b> fetches the larger version that also runs the models on an NVIDIA graphics card. The button names the size.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "You do not have to think of it first: when you download a model and the runtime is not there yet, the model manager asks whether to fetch it, and continues with the model afterwards.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "The runtime comes from the project's Hugging Face account (<a href=\"https://huggingface.co/happytunesai/onnxruntime-windows\" target=\"_blank\" rel=\"noopener noreferrer\">happytunesai/onnxruntime-windows</a>), like the models: Microsoft's files, unchanged. It is stored in the editor's data folder and stays there when the editor is updated in place. Every downloaded file is checked against its checksum before the editor uses it, and a broken-off download continues where it stopped, as with the models. ONNX Runtime's license and third-party notices are downloaded with the runtime and placed next to it. After adding graphics card support to a runtime that is already in use, restart the editor - until then the graphics card box says so.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "If a file of the runtime gets damaged on the disk, the runtime does not pass its check when a model is loaded. The model manager then names the runtime's folder and offers the download again (<b>Download runtime again</b> or <b>Download graphics card support again</b>); the new download replaces the damaged files.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "The models in the list",
+      "translation": "",
+      "context": "h2"
+    },
+    {
+      "source": "The list shows every model with what it is for, its author, size, license and status. <b>For</b> names the tabs that use the model - MidiCreator and Song Plan, or Transcribe - and <b>recommended</b> marks the ones to start with: <b>Orpheus medium</b> and <b>midi-composer tv2o-medium</b> for MidiCreator and Song Plan, <b>MuScriptor medium</b> and <b>Beat This!</b> for Transcribe. Opened from a tab, the manager lists that tab's models first. The box <b>Where to start</b> above the list says which of them to take, and names the models that come from the project's Hugging Face account - Orpheus, MuScriptor and the beat tracker, converted for the editor; the midi-composer models come from their authors' own pages. Size, license and availability are read live from Hugging Face. <b>Also as Space</b> says whether the same model also runs online on a Hugging Face Space (the midi-composer or the Orpheus Space): there it can be chosen in the model list without a download, but the bars of the prompt are sent to the Space. A dash means the model runs only on this PC.",
+      "translation": "",
+      "context": "p",
+      "hints": {
+        "For": [
+          "用途"
+        ],
+        "Where to start": [
+          "从哪里开始"
+        ],
+        "Also as Space": [
+          "也可作为 Space"
+        ]
+      }
+    },
+    {
+      "source": "Model",
+      "translation": "",
+      "context": "th"
+    },
+    {
+      "source": "Used for",
+      "translation": "",
+      "context": "th"
+    },
+    {
+      "source": "By",
+      "translation": "",
+      "context": "th"
+    },
+    {
+      "source": "License",
+      "translation": "",
+      "context": "th"
+    },
+    {
+      "source": "midi-composer tv2o-medium",
+      "translation": "",
+      "context": "td>b"
+    },
+    {
+      "source": "MidiCreator, Song Plan: compose and continue - the general model",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "skytnt",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Apache-2.0",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Music-Llama-Medium",
+      "translation": "",
+      "context": "td>b"
+    },
+    {
+      "source": "Music-Llama",
+      "translation": "",
+      "context": "td>b"
+    },
+    {
+      "source": "MidiCreator, Song Plan: general models with their own training; Music-Llama is the large one",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "asigalov61",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "tv2o-medium J-pop",
+      "translation": "",
+      "context": "td>b"
+    },
+    {
+      "source": "tv2o-medium Touhou",
+      "translation": "",
+      "context": "td>b"
+    },
+    {
+      "source": "MidiCreator, Song Plan: tv2o-medium fine-tuned on J-pop and on Touhou game music",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "bread-tv2o-medium",
+      "translation": "",
+      "context": "td>b"
+    },
+    {
+      "source": "MidiCreator, Song Plan: a community model built like tv2o-medium",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "breadlicker45",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "as stated on its page",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Orpheus medium",
+      "translation": "",
+      "context": "td>b"
+    },
+    {
+      "source": "Orpheus large (quality fine-tune)",
+      "translation": "",
+      "context": "td>b"
+    },
+    {
+      "source": "MidiCreator: continue, compose, and <a href=\"midicreator.html#repitch\">Re-pitch</a>; Song Plan: continue and vary (new material comes from a midi-composer model, see below)",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Project Los Angeles",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "MuScriptor small",
+      "translation": "",
+      "context": "td>b"
+    },
+    {
+      "source": "MuScriptor medium",
+      "translation": "",
+      "context": "td>b"
+    },
+    {
+      "source": "<a href=\"transcribe.html\">Transcribe</a>: recording to MIDI. Medium is the one to start with: more accurate, and fastest on a graphics card. Small is a third of the size and clearly faster - for a PC that is too slow for medium.",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Kyutai and Mirelo",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "CC BY-NC 4.0, non-commercial use only",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Beat This! (beat tracker)",
+      "translation": "",
+      "context": "td>b"
+    },
+    {
+      "source": "<a href=\"transcribe.html#tempo\">Transcribe</a>: tempo, bars and time signature",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "JKU Linz",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "MIT",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Orpheus continues music; new material and bars that hold only drums are written by a midi-composer model. In <a href=\"song-plan.html\">Song Plan</a> and MidiPilot's Creator mode an Orpheus model on this PC therefore works together with a midi-composer model on this PC (the first one in this list that is installed). Install one of them as well: without one, those builds and requests are refused instead of going to a Space.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "In the model lists of the panels an installed model appears as <b>&lt;name&gt; (native)</b>. A model you found or entered that has the same name as another model in the list also names its author, for example <b>Music-Llama (someone) (native)</b>, so no two entries look alike and each name always runs the same model. The transcription models are listed on the Transcribe tab; the beat tracker is used by that tab without appearing in a list.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Size, license and availability come from Hugging Face. When it cannot be reached - the PC is offline, or Hugging Face is busy - an installed model says <b>installed (Hugging Face not reachable)</b> and still runs; the manager asks again by itself a moment later, and <b>Refresh</b> asks again at once. Only a model that Hugging Face reports as removed says <b>no longer on Hugging Face</b>.",
+      "translation": "",
+      "context": "p",
+      "hints": {
+        "installed (Hugging Face not reachable)": [
+          "已安装（无法连接 Hugging Face）"
+        ],
+        "Refresh": [
+          "刷新"
+        ]
+      }
+    },
+    {
+      "source": "Downloading and removing",
+      "translation": "",
+      "context": "h2"
+    },
+    {
+      "source": "Select a model. The line under the list describes it and names its source. While its status says <b>checking...</b>, the manager reads the model's files, sizes and checksums from Hugging Face; <b>Download</b> becomes available as soon as they are there.",
+      "translation": "",
+      "context": "li",
+      "hints": {
+        "checking": [
+          "正在检查"
+        ],
+        "Download": [
+          "下载"
+        ]
+      }
+    },
+    {
+      "source": "Click <b>Download</b>. The progress bar and the status line show how far it is; <b>Cancel download</b> stops it and removes the unfinished files.",
+      "translation": "",
+      "context": "li",
+      "hints": {
+        "Download": [
+          "下载"
+        ],
+        "Cancel download": [
+          "取消下载"
+        ]
+      }
+    },
+    {
+      "source": "When the status says <b>installed</b>, close the window. The panel that opened it selects the model you just installed.",
+      "translation": "",
+      "context": "li",
+      "hints": {
+        "installed": [
+          "已安装"
+        ]
+      }
+    },
+    {
+      "source": "When the connection breaks off, the download tries again by itself a few times and continues where it stopped. If it still ends, what arrived stays: the model shows as <b>partly downloaded</b>, and the next <b>Download</b> continues from there instead of starting over. Closing the window during a download stops it the same way: what arrived stays, and the next <b>Download</b> continues from there. <b>Cancel download</b> removes the unfinished files. A download that continues only needs free disk space for what is still missing.",
+      "translation": "",
+      "context": "p",
+      "hints": {
+        "Download": [
+          "下载"
+        ],
+        "Cancel download": [
+          "取消下载"
+        ]
+      }
+    },
+    {
+      "source": "Before a model is used, every file is checked against the size and the checksum its page on Hugging Face publishes. A file that does not match is removed and downloaded again on the next try, while the files that passed the check stay - a broken download never ends up as a model that fails later.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Delete",
+      "translation": "",
+      "context": "td>b",
+      "hints": {
+        "Delete": [
+          "删除"
+        ]
+      }
+    },
+    {
+      "source": "Removes a downloaded model from this PC. It can be downloaded again later. For a <b>partly downloaded</b> model it removes the unfinished files - also when the model is no longer on Hugging Face or the PC is offline. While a generation or a transcription runs, nothing is deleted; a model the editor has loaded gives its memory back first.",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Hugging Face page",
+      "translation": "",
+      "context": "td>b",
+      "hints": {
+        "Hugging Face page": [
+          "Hugging Face 页面"
+        ]
+      }
+    },
+    {
+      "source": "Opens the model's page in the browser - its description, license and files",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Open folder",
+      "translation": "",
+      "context": "td>b",
+      "hints": {
+        "Open folder": [
+          "打开文件夹"
+        ]
+      }
+    },
+    {
+      "source": "Opens the folder the selected model is stored in",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Remove from list",
+      "translation": "",
+      "context": "td>b",
+      "hints": {
+        "Remove from list": [
+          "从列表中移除"
+        ]
+      }
+    },
+    {
+      "source": "Takes a model you added yourself, or a folder of your own, out of the list. A downloaded model's files stay; for a partial download it asks whether to delete those files too. Not available while a download runs.",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Refresh",
+      "translation": "",
+      "context": "td>b",
+      "hints": {
+        "Refresh": [
+          "刷新"
+        ]
+      }
+    },
+    {
+      "source": "Asks Hugging Face again about the models it could not reach",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Models and the runtime are stored with this copy of the editor (in its data folder), while the list of found models, your own folders and the chosen models belong to your Windows user. A second copy of the editor in another folder therefore shows the same list but has its own downloads: a model downloaded in one copy shows as available in the other. To use the files of the other copy without downloading them again, add that model's folder with <b>Add folder&hellip;</b>.",
+      "translation": "",
+      "context": "p",
+      "hints": {
+        "Add folder": [
+          "添加文件夹"
+        ]
+      }
+    },
+    {
+      "source": "Two editor windows of the same copy share the models folder. While one window downloads a model or the runtime, the other shows it as <b>being downloaded in another window</b> and leaves its files alone. When you switch back to a window, its model lists show what the other window installed or deleted meanwhile.",
+      "translation": "",
+      "context": "p",
+      "hints": {
+        "being downloaded in another window": [
+          "正在另一个窗口中下载"
+        ]
+      }
+    },
+    {
+      "source": "Conditions of use (MuScriptor)",
+      "translation": "",
+      "context": "h2"
+    },
+    {
+      "source": "The authors of MuScriptor attach conditions to their model: it is licensed for non-commercial use (CC BY-NC 4.0), and you undertake to transcribe only music you have the necessary rights to. Before a MuScriptor download starts, a window shows the license and the authors' conditions in their own words. <b>Download</b> becomes available once you tick <b>I have read the license and these conditions and accept them</b>.",
+      "translation": "",
+      "context": "p",
+      "hints": {
+        "Download": [
+          "下载"
+        ]
+      }
+    },
+    {
+      "source": "Where the converted models come from",
+      "translation": "",
+      "context": "h2"
+    },
+    {
+      "source": "The midi-composer models are downloaded from their authors' own Hugging Face repositories. Orpheus, MuScriptor and Beat This! are published by their authors in a form the editor cannot run directly, so the project hosts copies converted to ONNX for the editor at <a href=\"https://huggingface.co/happytunesai\" target=\"_blank\" rel=\"noopener noreferrer\">huggingface.co/happytunesai</a>. The weights are the originals'; nothing was retrained. Each page names the original model, its authors, what was changed for the conversion, and the license:",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Converted copy",
+      "translation": "",
+      "context": "th"
+    },
+    {
+      "source": "Original",
+      "translation": "",
+      "context": "th"
+    },
+    {
+      "source": "happytunesai/orpheus-medium-onnx",
+      "translation": "",
+      "context": "td>a"
+    },
+    {
+      "source": "happytunesai/orpheus-large-ft-onnx",
+      "translation": "",
+      "context": "td>a"
+    },
+    {
+      "source": "<a href=\"https://huggingface.co/asigalov61/Orpheus-Music-Transformer\" target=\"_blank\" rel=\"noopener noreferrer\">Orpheus Music Transformer</a> by Project Los Angeles / Tegridy Code",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "happytunesai/muscriptor-small-onnx",
+      "translation": "",
+      "context": "td>a"
+    },
+    {
+      "source": "happytunesai/muscriptor-medium-onnx",
+      "translation": "",
+      "context": "td>a"
+    },
+    {
+      "source": "<a href=\"https://huggingface.co/MuScriptor\" target=\"_blank\" rel=\"noopener noreferrer\">MuScriptor</a> by Kyutai and Mirelo",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "happytunesai/beat-this-onnx",
+      "translation": "",
+      "context": "td>a"
+    },
+    {
+      "source": "<a href=\"https://github.com/CPJKU/beat_this\" target=\"_blank\" rel=\"noopener noreferrer\">Beat This!</a> by the Institute of Computational Perception, JKU Linz",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "All credit for the models belongs to their authors. A model's page (README.md) is downloaded into its folder together with the model.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Finding more models",
+      "translation": "",
+      "context": "h2"
+    },
+    {
+      "source": "Any ONNX export of a midi-composer-family model works. Type a search word into the line at the top and click <b>Search</b>: the manager looks through Hugging Face and lists the compatible models it finds. A repository id in the form <code>user/name</code> adds that model directly. A found model stays in the list once you download it.",
+      "translation": "",
+      "context": "p",
+      "hints": {
+        "Search": [
+          "搜索"
+        ]
+      }
+    },
+    {
+      "source": "Gated repositories - those that ask for an access request on Hugging Face - are left out: the downloads do not use a Hugging Face account, so access granted on the page would not help. The status line says how many were left out, and how many results could not be checked because Hugging Face did not answer.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "A folder of your own",
+      "translation": "",
+      "context": "h2"
+    },
+    {
+      "source": "<b>Add folder&hellip;</b> adds a model that is already on your disk - for example a smaller quantised copy you made yourself. The files in the folder tell the editor what it is:",
+      "translation": "",
+      "context": "p",
+      "hints": {
+        "Add folder": [
+          "添加文件夹"
+        ]
+      }
+    },
+    {
+      "source": "Kind",
+      "translation": "",
+      "context": "th"
+    },
+    {
+      "source": "Files in the folder",
+      "translation": "",
+      "context": "th"
+    },
+    {
+      "source": "midi-composer family",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "<code>model_base.onnx</code>, <code>model_token.onnx</code> (and <code>config.json</code>)",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Orpheus",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "MuScriptor",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "<code>frontend.onnx</code>, <code>decoder.onnx</code> with <code>decoder.onnx.data</code>, <code>muscriptor.json</code>",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Beat tracker",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "A folder of your own appears in the model lists as <b>&lt;folder&gt; (native, own)</b>. A second folder of the same name is numbered (<b>&lt;folder&gt; 2 (native, own)</b>), and each folder keeps its name - also while the other one's drive is not connected, or after the other one was removed from the list.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Processor or graphics card",
+      "translation": "",
+      "context": "h2"
+    },
+    {
+      "source": "The box <b>Run local models on the graphics card when one can</b> in <a href=\"midipilot-settings.html#midi-models\">Settings &rarr; MIDI Models</a> runs the models on the graphics card instead of the processor. It is one setting for the MidiCreator, Song Plan and Transcribe tabs; each tab names where its models run, with a <b>Settings&hellip;</b> link to that page.",
+      "translation": "",
+      "context": "p",
+      "hints": {
+        "Run local models on the graphics card when one can": [
+          "在可能时用显卡运行本地模型"
+        ],
+        "Settings": [
+          "设置"
+        ]
+      }
+    },
+    {
+      "source": "For the graphics card the editor needs the runtime's graphics card support (see <a href=\"#runtime\">The runtime</a>), an NVIDIA card with a current driver, the CUDA Toolkit 12.x and cuDNN 9 for CUDA 12. It finds the last two in their install folders. Any driver for CUDA 12 will do: when the installed CUDA Toolkit is newer than the driver, the line notes it and the card is used anyway. The line below the box names the card, or exactly what is missing and where to get it; while something is missing the models run on the processor, and once it is there they move to the card. <b>Check again</b> looks again after an installation; closing the model manager does the same.",
+      "translation": "",
+      "context": "p",
+      "hints": {
+        "Check again": [
+          "重新检查"
+        ]
+      }
+    },
+    {
+      "source": "When the graphics card runs out of memory during a run - often because a game, a video or another model holds it - the run stops with a message that says so and names the way out: close what else uses the card, or turn the graphics card off in <b>Settings &rarr; MIDI Models</b> to run on the processor. A model that does not fit on the card when it is loaded runs on the processor by itself (an Orpheus model then reads the shorter prompt it reads on the processor), and the status line says why. The card is tried again when the model is loaded the next time: after <b>Free Model Memory</b> in the Monitor tab, after another model, or after <b>Check again</b>. A transcription model that fits on the card but leaves no room for its working memory also runs on the processor; when the beat detection fails on the card during a run, it runs once more on the processor.",
+      "translation": "",
+      "context": "p",
+      "hints": {
+        "Settings": [
+          "设置"
+        ],
+        "MIDI Models": [
+          "MIDI 模型"
+        ],
+        "Free Model Memory": [
+          "释放模型内存"
+        ],
+        "Check again": [
+          "重新检查"
+        ]
+      }
+    },
+    {
+      "source": "When another midi-composer or Orpheus model is chosen, the model of the same kind that was loaded before is released before the new one is loaded. After each run a model gives back the working memory the run took, in main memory and on the graphics card; the model itself stays loaded for the next run.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "On the processor the models leave one processor core free, so the editor stays responsive and playback does not stutter while a model runs.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "The <a href=\"resource-monitor.html\">Monitor</a> tab shows what a running model uses of the processor, the memory and the graphics card, and gives the models' memory back on request.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "<a href=\"midicreator.html\">MidiCreator</a> - generating with the models.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "<a href=\"song-plan.html\">Song Plan</a> - whole songs from a description.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "<a href=\"transcribe.html\">Transcribe</a> - recordings to MIDI.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "<a href=\"resource-monitor.html\">Monitor</a> - resources of the local models.",
+      "translation": "",
+      "context": "li"
+    }
+  ]
+}

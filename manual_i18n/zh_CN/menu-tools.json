@@ -1,0 +1,241 @@
+{
+  "language": "zh_CN",
+  "page": "menu-tools.html",
+  "segments": [
+    {
+      "source": "Tools Menu - MidiEditor AI Manual",
+      "translation": "",
+      "context": "title"
+    },
+    {
+      "source": "<i>Current tool...</i><br> This menu contains a list of all available tools which can be selected for editing the file's content inside the event view (see below for details of the individual tools).",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "<i>Standard tool</i><br> The <a href=\"editing-midi-files.html#std_tool\">standard tool</a> combines all tools and is able to perform most actions needed to edit Midi data.",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "<i>Select single Events</i><br> This tool can be used to <a href=\"editing-midi-files.html#selecting\">select or deselect</a> single events.",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "<i>Select Events (Box)</i><br> This tool can be used to draw a box around events to <a href=\"editing-midi-files.html#selecting\">select or deselect</a> them.",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "<i>Select all Events on the left side</i><br> <a href=\"editing-midi-files.html#selecting\">Select</a> all events occuring before a given time.",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "<i>Select all Events on the right side</i><br> <a href=\"editing-midi-files.html#selecting\">Select</a> all events occuring after a given time.",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "<i>Move Events (all directions)</i><br> <a href=\"editing-midi-files.html#moving\">Move</a> all selected events in both directions.",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "<i>Move Events (Left and Right)</i><br> <a href=\"editing-midi-files.html#moving\">Move</a> all selected events left and right.",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "<i>Move Events (Up and Down)</i><br> <a href=\"editing-midi-files.html#moving\">Move</a> all selected events up and down.",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "<i>Change the duration of the selected event</i><br> <a href=\"editing-midi-files.html#duration\">Change the duration</a> of all selected notes.",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "<i>Create new Events</i><br> <a href=\"editing-midi-files.html#create_and_delete\">Add new events</a> to the file.",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "<i>Eraser (remove events)</i><br> <a href=\"editing-midi-files.html#create_and_delete\">Remove events</a> from the file.",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "<i>Remove selected events</i><br> <a href=\"editing-midi-files.html#create_and_delete\">Remove</a> all currently selected events.",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "<i>Align left</i><br> Makes all selected events start at the same time. This time is equal to the start time of the leftmost selected event.",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "<i>Align right</i><br> Makes all selected events end at the same time. This time is equal to the end time of the rightmost selected event.",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "<i>Equalize</i><br> Makes all selected events have the same duration as well as the same start and end times. The new duration is equal to the average duration of the selected events.",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "<i>Quantify selection</i><br> Quantifies all selected events. After quantization, the events will have exact notelengths (quarters, 8ths etc.). Also their timing inside the measure will be exact. The smallest fraction (i.e. the smallest duration of the notes) can be specified using the menu &quot;Quantization fractions&quot; (see below). <a href=\"editing-midi-files.html#quantization\">Click here for details</a>",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "<i>Quantization fractions</i><br> Set the smallest note duration for the quantization. <a href=\"editing-midi-files.html#quantization\">Click here for details</a>",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "<i>Quantify tuplet...</i><br> As tuplets cannot be quantified with the above explained tools, select the notes which belong to the tuplet and click &quot;Quantify tuplet...&quot;. A dialog will popup which lets you enter details for the tuplet quantization. <a href=\"editing-midi-files.html#quantization\">Click here for details</a>",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "<i>Repeat tuplet quantization</i><br> Select the notes belonging to a tuplet. Click this menu item in order to quantify the tuplet with the last entered properties (using the menu item above). <a href=\"editing-midi-files.html#quantization\">Click here for details</a>",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "<i>Add track</i><br> Adds a new, empty track to the Midi file. <a href=\"editing-midi-files.html#tracks-and-channels\">Click here for details</a>",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "<i>Remove events from channel...</i><br> Removes all events which are currently assigned to a specified channel.<a href=\"editing-midi-files.html#tracks-and-channels\">Click here for details</a>",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "<i>Move events to channel...</i><br> Assigns the selected events to the specified channel; program changes stay on their channel. <a href=\"editing-midi-files.html#context_menu\">Click here for details</a>",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "<i>Move events to track...</i><br> Assigns all selected events to the specified track. <a href=\"editing-midi-files.html#tracks-and-channels\">Click here for details</a>",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "<i>Transpose selection...</i><br> Transposes selected events up or down, based on semitone numbers entered by the user in the opening dialog.",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "<i>Set file duration</i><br> Set the song's duration in milliseconds. If the entered duration is smaller then the current duration, everything beyond the new end of the file will be removed.",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "<i>Scale events</i><br> Scales the timing of all selected events.",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "<i>Magnet</i><br> Enables or disables the magnet. The magnet can be used to align moved, scaled, or newly created events to the specified raster. <a href=\"editing-midi-files.html#magnet\">Click here for details</a>",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "<i>Edit Tempo</i><br> Allows changing the tempo within a song - instantly, or as a smooth transition with a choice of curves (Linear / Ease-in / Ease-out / S-curve). <a href=\"editing-midi-files.html#tempo-curves\">Click here for details</a>",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "<i>Edit time signatures</i><br> Allows changing the meter within a song. <a href=\"editing-midi-files.html#timing\">Click here for details</a>",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "<i>Add or remove measures</i><br> Allows to add or remove measures. <a href=\"editing-midi-files.html#measures\">Click here for details</a>",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "<i>Fix X|V Channels</i><br> One-click deterministic FFXIV channel fixer. Choose between <b>Rebuild</b> (full reassignment) or <b>Preserve</b> (minimal changes) mode. Shows a rich result summary with channel mapping table, program change statistics, and track renames. The entire operation is wrapped in a single undo action. <a href=\"ffxiv-channel-fixer.html\">Click here for details</a>",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "<i>FFXIV drum split</i><br> Splits a GM drum track into the named FFXIV percussion tracks (Bass Drum, Snare Drum, Cymbal, Bongo) that the channel fixer then routes automatically. The kit mapping is editable, with an audio preview for auditioning a hit before committing. The whole split is a single undo action. - <a href=\"ffxiv-drum-split.html\">dedicated reference page</a>.",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "<i>Check FFXIV Playability&hellip;</i><br> Examines the file the way the game will play it and lists what would go wrong - chords and stacked duplicate notes on a monophonic performer, notes outside C3-C6, track names matching no FFXIV instrument, channel spread, empty instrument tracks and the voice load. Each check can be switched off individually. Click a finding to select its notes in the editor, double-click to jump there with only that track shown, and use the buttons for the matching repair. The window stays open and re-checks after every change. - <a href=\"ffxiv-playability.html\">dedicated reference page</a>.",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "<i>FFXIV SoundFont Mode toggle</i><br> Toolbar button that turns <b>FFXIV SoundFont Mode</b> on or off in a single click, mirroring the checkbox under <i>Settings &rarr; MIDI I/O &rarr; FluidSynth &rarr; FFXIV SoundFont Mode</i>. Shows <img src=\"tools/XIV_on.png\" height=\"20\" alt=\"XIV on\" style=\"vertical-align:middle\"/> (highlighted) when active and <img src=\"tools/XIV_off.png\" height=\"20\" alt=\"XIV off\" style=\"vertical-align:middle\"/> when off. On <b>enable</b>: snapshots the currently active non-FFXIV SoundFont selection, then activates the FFXIV bard SoundFont - if no FFXIV SoundFont is installed locally, the <i>Download SoundFonts</i> dialog opens automatically so it can be fetched in one step. On <b>disable</b>: restores the snapshotted SoundFonts, falling back to <i>Microsoft GS Wavetable Synth</i> if the FluidSynth stack is empty. <a href=\"soundfont.html#ffxiv-toolbar-toggle\">Click here for details</a>",
+      "translation": "",
+      "context": "td",
+      "hints": {
+        "FFXIV SoundFont Mode": [
+          "FFXIV 音色库模式"
+        ]
+      }
+    },
+    {
+      "source": "<i>Split Channels to Tracks</i><br> Splits a single-track multi-channel MIDI file into one track per channel. Automatically names tracks from GM Program Change events (e.g. \"Acoustic Piano\", \"Drums\"). Configurable options for drum handling, source track removal, and track insertion position. The entire operation is wrapped in a single undo action. <a href=\"split-channels.html\">Click here for details</a>",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "<i>Explode Chords to Tracks</i><br> Splits polyphonic chords into separate monophonic tracks - one note per voice. Useful for preparing FFXIV ensemble arrangements where each instrument must play a single note at a time.",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "<i>Copy events to track&hellip; / Copy events to channel&hellip;</i><br> Duplicates the current selection onto another track or channel (0-15) while leaving the originals in place; a program change is copied to another track, never onto another channel. The new copies become the active selection so an immediate <i>Octave Up</i> or velocity edit only affects the duplicates. NoteOn/Off pairing is preserved; the whole action is a single undo step. Disabled when the selection is empty. Available from the matrix right-click menu as well. - <a href=\"editing-midi-files.html#copy-to-track-channel\">full reference</a>.",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "<i>Tempo Tools &rarr; Convert Tempo, Preserve Duration&hellip;</i><br> Time-preserving tempo conversion. Enter source / target BPM and a scope (whole file, events only, per channel, or selected events) and every event tick is rescaled by <code>target/source</code> while the tempo meta is rewritten in one atomic, undoable operation. A 90&nbsp;BPM vocal lined up against a 180&nbsp;BPM project keeps the same real-time playback speed. Also available from the channel/track right-click menu. - <a href=\"tempo-conversion.html\">dedicated reference page</a>.",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "<i>Tempo Tools &rarr; Thin Tempo Map&hellip;</i><br> Reduces a dense tempo map to the events that carry the timing. A tempo ramp drawn in a DAW is exported as one tempo event every few ticks, and the editor and the game read every one of them. Pick how many milliseconds the music may move - the default 2&nbsp;ms is inaudible - and the preview shows how many events would survive before anything changes. That millisecond figure is counted from the file as it was opened, so running the tool again cannot move the music a second time. Notes are never touched, the file's first tempo event always stays, and the whole thinning is a single undo step. Also available by right-clicking the measure ruler above the piano roll and as the repair button on the playability check's tempo-map finding. - <a href=\"tempo-conversion.html#thin-tempo-map\">dedicated reference section</a>.",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "<i>FFXIV Voice Limiter / Analyze Voice Load</i><br> Read-only audit of simultaneous voices against the in-game 16-voice ceiling. Surfaces a per-tick voice peak, overflow ranges (where simultaneous voices &gt; 16), and per-channel rate hotspots (passages exceeding 14 notes&nbsp;/&nbsp;sec&nbsp;/&nbsp;channel). Available as a toolbar gauge, an optional voice-load lane under the velocity strip, and the <code>analyze_voice_load</code> AI tool. - <a href=\"ffxiv-voice-limiter.html\">dedicated reference page</a> with thresholds, the analyser engine and the demo video.",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "<i>Auto-Fit Voice Load...</i><br> The action counterpart to that audit, and useful in any MIDI file: it thins duplicates, over-wide chords, moments with too many simultaneous notes, and passages that run too dense - a share of the material you choose per track with a slider. Also reachable by right-clicking a note selection (scoped to exactly those notes) or, in FFXIV mode, an overflow range in the voice-load lane. Always shows a dry run first and applies as one undo step. - <a href=\"auto-fit-voice-load.html\">dedicated reference page</a>.",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "<i>FFXIV SoundFont Equalizer</i><br> Per-instrument volume mixer for the FFXIV SoundFont. Each row controls one bard preset (Lute, Harp, Piano, Flute, Trumpet, GM Drum Kit, electric guitars, &hellip;) with a 0&nbsp;-&nbsp;200&nbsp;% gain slider, mute checkbox, per-row reset, and a <b>&#9654;&nbsp;Preview</b> button that plays a short C-D-E-G arpeggio (or kick/snare/hat/crash for the drum kit) so you can audition the change immediately. Includes a global master gain, a curated <i>FFXIV Default</i> preset, and unlimited user presets persisted under <code>FFXIV/equalizerPresets</code>. Slider edits affect live playback and offline audio export the moment you move them (<code>GEN_ATTENUATION</code> is pushed to FluidSynth on every <code>mixChanged</code>). Reachable from the <i>Tools</i> menu and from <i>Settings &rarr; MIDI I/O &rarr; FluidSynth &rarr; Open FFXIV SoundFont Equalizer&hellip;</i>; both entries auto-enable when FFXIV SoundFont Mode is on. - <a href=\"soundfont.html#ffxiv-equalizer\">dedicated reference</a>.",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "<i>Edit &rarr; Paste Special&hellip;</i><br> When you copy from another MidiEditor&nbsp;AI instance and paste into a different file, Ctrl+V now opens the <b>Paste Special</b> dialog instead of collapsing every event onto the current edit track. Three modes: <i>Create new tracks per source</i> (default), <i>Preserve source track + channel mapping (1:1)</i>, and <i>Paste to current edit track + channel (legacy)</i>. Track creation is part of the same protocol action so a single Ctrl+Z undoes the paste and the new tracks together. <i>Don&rsquo;t ask again this session</i> silences the modal for the rest of the session.",
+      "translation": "",
+      "context": "td",
+      "hints": {
+        "Paste Special": [
+          "选择性粘贴"
+        ]
+      }
+    }
+  ]
+}

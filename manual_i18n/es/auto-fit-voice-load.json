@@ -1,0 +1,615 @@
+{
+  "language": "es",
+  "page": "auto-fit-voice-load.html",
+  "segments": [
+    {
+      "source": "Auto-Fit Voice Load | MidiEditor AI Manual",
+      "translation": "Carga de voces de Auto-Fit | Manual de MidiEditor AI",
+      "context": "title"
+    },
+    {
+      "source": "&#x2702;&#xFE0F; Auto-Fit Voice Load",
+      "translation": "&#x2702;&#xFE0F; Carga de voces de Auto-Fit",
+      "context": "h1"
+    },
+    {
+      "source": "<b>Auto-Fit Voice Load</b> thins out a song where too many notes sound at the same time or where a passage runs denser than an instrument can articulate. It is a note-removal tool with a plan: instead of deleting whatever sits in the way, it works through duplicates, over-wide chords, simultaneous-voice overflows and over-dense runs in that order, and it always shows you what it would remove before it touches anything.",
+      "translation": "<b>Auto-Fit de carga de voces</b> simplifica una canción cuando suenan demasiadas notas a la vez o cuando un pasaje es más denso de lo que un instrumento puede articular. Es una herramienta para quitar notas con un plan: en lugar de eliminar lo que estorba, trabaja en este orden con duplicados, acordes demasiado anchos, desbordamientos de voces simultáneas y tramos demasiado densos, y siempre te muestra lo que quitaría antes de tocar nada.",
+      "context": "p",
+      "hints": {
+        "Auto-Fit Voice Load": [
+          "Auto-Fit de carga de voces",
+          "Carga de voces de Auto-Fit"
+        ]
+      }
+    },
+    {
+      "source": "The tool is context-driven: you point it at the whole song, at a range, or at exactly the notes you have selected, and it only ever works inside that scope. It pairs naturally with the <a href=\"ffxiv-voice-limiter.html\">FFXIV Voice Limiter</a> - the limiter shows you <i>where</i> a file is too heavy, this tool <i>fixes</i> it - but it does not need FFXIV mode. Thinning a cluttered arrangement is useful in any MIDI file.",
+      "translation": "La herramienta se guía por el contexto: la apuntas a toda la canción, a un rango o exactamente a las notas que has seleccionado, y solo trabaja dentro de ese ámbito. Combina de forma natural con el <a href=\"ffxiv-voice-limiter.html\">Limitador de voces de FFXIV</a> - el limitador te muestra <i>dónde</i> un archivo es demasiado pesado y esta herramienta lo <i>arregla</i> -, pero no necesita el modo FFXIV. Aligerar un arreglo recargado es útil en cualquier archivo MIDI.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F4A1; <b>Find it in:</b> menu <b>Tools &rarr; Auto-Fit Voice Load...</b> for the whole song &middot; <b>right-click selected notes</b> in the editor for exactly those notes &middot; <b>right-click the voice-load lane</b> (FFXIV mode) for one overflow range",
+      "translation": "&#x1F4A1; <b>Dónde encontrarla:</b> menú <b>Herramientas &rarr; Auto-Fit de carga de voces...</b> para toda la canción &middot; <b>clic derecho en las notas seleccionadas</b> del editor para exactamente esas notas &middot; <b>clic derecho en el carril de carga de voces</b> (modo FFXIV) para un rango de desbordamiento",
+      "context": "p",
+      "hints": {
+        "Tools": [
+          "Herramientas"
+        ],
+        "Auto-Fit Voice Load": [
+          "Auto-Fit de carga de voces",
+          "Carga de voces de Auto-Fit"
+        ]
+      }
+    },
+    {
+      "source": "Three ways to open it",
+      "translation": "Tres formas de abrirla",
+      "context": "h2"
+    },
+    {
+      "source": "All three open the same dialog; they differ only in what the tool is allowed to look at and change. The scope is fixed the moment the dialog opens, and the info line at the top of the dialog names it.",
+      "translation": "Las tres abren el mismo diálogo; solo se diferencian en lo que la herramienta puede mirar y cambiar. El ámbito queda fijado en el momento en que se abre el diálogo, y la línea de información de la parte superior del diálogo lo nombra.",
+      "context": "p"
+    },
+    {
+      "source": "Entry point",
+      "translation": "Punto de acceso",
+      "context": "th"
+    },
+    {
+      "source": "Scope",
+      "translation": "Ámbito",
+      "context": "th"
+    },
+    {
+      "source": "Use it when",
+      "translation": "Úsalo cuando",
+      "context": "th"
+    },
+    {
+      "source": "Tools &rarr; Auto-Fit Voice Load...",
+      "translation": "Herramientas &rarr; Auto-Fit de carga de voces...",
+      "context": "td>b",
+      "hints": {
+        "Tools": [
+          "Herramientas"
+        ],
+        "Auto-Fit Voice Load": [
+          "Auto-Fit de carga de voces",
+          "Carga de voces de Auto-Fit"
+        ]
+      }
+    },
+    {
+      "source": "The whole song",
+      "translation": "Toda la canción",
+      "context": "td"
+    },
+    {
+      "source": "You want an overall reduction and will pick the tracks in the dialog.",
+      "translation": "Quieres una reducción global y elegirás las pistas en el diálogo.",
+      "context": "td"
+    },
+    {
+      "source": "<b>Right-click a note selection</b> &rarr; Auto-Fit Voice Load (selection)...",
+      "translation": "<b>Clic derecho en una selección de notas</b> &rarr; Auto-Fit de carga de voces (selección)...",
+      "context": "td"
+    },
+    {
+      "source": "Exactly the selected notes",
+      "translation": "Exactamente las notas seleccionadas",
+      "context": "td"
+    },
+    {
+      "source": "You want to thin one passage, one voice or one hand-picked group of notes and leave everything else alone.",
+      "translation": "Quieres aligerar un pasaje, una voz o un grupo de notas elegido a mano y dejar todo lo demás en paz.",
+      "context": "td"
+    },
+    {
+      "source": "<b>Right-click the voice-load lane</b> &rarr; Auto-fit this overflow range",
+      "translation": "<b>Clic derecho en el carril de carga de voces</b> &rarr; Auto-Fit de este rango de desbordamiento...",
+      "context": "td"
+    },
+    {
+      "source": "The clicked overflow range or hotspot",
+      "translation": "El rango de desbordamiento o punto crítico en el que has hecho clic",
+      "context": "td"
+    },
+    {
+      "source": "The limiter lane shows a red peak and you want to treat just that spot.",
+      "translation": "El carril del limitador muestra un pico rojo y quieres tratar solo ese punto.",
+      "context": "td"
+    },
+    {
+      "source": "The editor's selection context menu with the Auto-Fit Voice Load (selection) entry",
+      "translation": "El menú contextual de selección del editor con la entrada Auto-Fit de carga de voces (selección)",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Right-clicking a note selection - the entry sits with the other selection operations, and it is there with the voice limiter switched off too",
+      "translation": "Clic derecho en una selección de notas: la entrada está junto a las demás operaciones de selección, y también está ahí con el limitador de voces desactivado",
+      "context": "div"
+    },
+    {
+      "source": "The dialog",
+      "translation": "El diálogo",
+      "context": "h2"
+    },
+    {
+      "source": "The dialog has two columns: the controls and the summary on the left, the track list with live statistics on the right. Nothing is applied while you experiment - every change re-runs a dry run and updates the numbers, and only the <b>Apply</b> button writes to the file.",
+      "translation": "El diálogo tiene dos columnas: los controles y el resumen a la izquierda, y la lista de pistas con estadísticas en directo a la derecha. No se aplica nada mientras experimentas: cada cambio vuelve a ejecutar un simulacro y actualiza las cifras, y solo el botón <b>Aplicar</b> escribe en el archivo.",
+      "context": "p",
+      "hints": {
+        "Apply": [
+          "Aplicar"
+        ]
+      }
+    },
+    {
+      "source": "The Auto-Fit Voice Load dialog open over the editor, scoped to a note selection",
+      "translation": "El diálogo Auto-Fit de carga de voces abierto sobre el editor, limitado a una selección de notas",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "The dialog over the running editor, here scoped to a selection of 485 notes and outside FFXIV mode - controls and summary on the left, the track list with its live statistics on the right",
+      "translation": "El diálogo sobre el editor en marcha, aquí limitado a una selección de 485 notas y fuera del modo FFXIV: controles y resumen a la izquierda, la lista de pistas con sus estadísticas en directo a la derecha",
+      "context": "div"
+    },
+    {
+      "source": "The summary box",
+      "translation": "El cuadro de resumen",
+      "context": "h3"
+    },
+    {
+      "source": "The dark box above the buttons is the dry run. It reports the peak number of simultaneously sounding notes against the configured ceiling, how many overflow spots exist, how many notes would be removed and why (duplicates, chord limit, voice ceiling, note rate), what percentage of the material that is, and what the peak becomes afterwards. Those numbers are the whole point of the tool: you tune the sliders until the reduction reads reasonable, and only then apply.",
+      "translation": "El cuadro oscuro sobre los botones es el simulacro. Informa del pico de notas que suenan a la vez frente al techo configurado, de cuántos puntos de desbordamiento hay, de cuántas notas se quitarían y por qué (duplicados, límite de acordes, techo de voces, ritmo de notas), de qué porcentaje del material supone eso y de en qué se queda el pico después. Esas cifras son el sentido de la herramienta: ajustas los controles deslizantes hasta que la reducción parece razonable y solo entonces aplicas.",
+      "context": "p"
+    },
+    {
+      "source": "What it removes, and in which order",
+      "translation": "Qué quita y en qué orden",
+      "context": "h2"
+    },
+    {
+      "source": "1&#xFE0F;&#x20E3; Duplicates",
+      "translation": "1&#xFE0F;&#x20E3; Duplicados",
+      "context": "h4"
+    },
+    {
+      "source": "Stacked copies of the same pitch on the same channel. The longer copy survives.",
+      "translation": "Copias apiladas de la misma altura en el mismo canal. Sobrevive la copia más larga.",
+      "context": "p"
+    },
+    {
+      "source": "2&#xFE0F;&#x20E3; Chord limit",
+      "translation": "2&#xFE0F;&#x20E3; Límite de acordes",
+      "context": "h4"
+    },
+    {
+      "source": "Inside an overflow, chords wider than the configured limit are reduced. The lowest and highest voice of a chord always survive, so its outline stays intact.",
+      "translation": "Dentro de un desbordamiento, los acordes más anchos que el límite configurado se reducen. La voz más grave y la más aguda de un acorde siempre sobreviven, de modo que se conserva su contorno.",
+      "context": "p"
+    },
+    {
+      "source": "3&#xFE0F;&#x20E3; Voice ceiling",
+      "translation": "3&#xFE0F;&#x20E3; Techo de voces",
+      "context": "h4"
+    },
+    {
+      "source": "If a moment still has more simultaneous notes than the ceiling allows, the shortest and quietest notes go first, inner voices before outer ones. Percussion is never thinned for voice count.",
+      "translation": "Si un momento sigue teniendo más notas simultáneas de las que permite el techo, se van primero las notas más cortas y más suaves, las voces interiores antes que las exteriores. La percusión nunca se simplifica por número de voces.",
+      "context": "p"
+    },
+    {
+      "source": "4&#xFE0F;&#x20E3; Density",
+      "translation": "4&#xFE0F;&#x20E3; Densidad",
+      "context": "h4"
+    },
+    {
+      "source": "Passages that run denser than the target are thinned by skipping notes inside the run - the automated version of halving or thirding a run by hand.",
+      "translation": "Los pasajes más densos que el objetivo se simplifican saltándose notas dentro del tramo: la versión automática de reducir a la mitad o a un tercio un tramo a mano.",
+      "context": "p"
+    },
+    {
+      "source": "An important detail about counting: a note keeps ringing after it ends, and a display gauge that counts those ringing tails paints a much heavier picture than what actually competes for voices. Auto-Fit counts <b>notes that really sound at the same time</b>, so a song whose gauge looks dramatic can still be perfectly fine and is left alone.",
+      "translation": "Un detalle importante sobre el recuento: una nota sigue sonando después de terminar, y un indicador que cuenta esas colas pinta un panorama mucho más pesado que lo que de verdad compite por las voces. Auto-Fit cuenta las <b>notas que realmente suenan a la vez</b>, de modo que una canción cuyo indicador se ve dramático puede estar perfectamente bien y se deja como está.",
+      "context": "p"
+    },
+    {
+      "source": "Density: the main slider",
+      "translation": "Densidad: el control deslizante principal",
+      "context": "h2"
+    },
+    {
+      "source": "Density is what most files actually suffer from - a cymbal wall, a fast staccato run, a tremolo figure. What counts as \"too dense\" is relative: a slow ride pattern and a fast shred run are both too much for one player at wildly different note rates, so an absolute notes-per-second threshold would need re-tuning for every song and tempo.",
+      "translation": "La densidad es de lo que más archivos sufren en realidad: una pared de platillos, un tramo rápido en staccato, una figura de trémolo. Lo que cuenta como “demasiado denso” es relativo: un patrón lento de ride y un tramo rápido de shred son demasiado para un solo intérprete con ritmos de notas muy distintos, así que un umbral absoluto de notas por segundo habría que reajustarlo para cada canción y cada tempo.",
+      "context": "p"
+    },
+    {
+      "source": "The <b>intensity slider</b> therefore sets a <i>share of the material</i> to thin, from mild to aggressive. The tool measures the density of every passage itself, ranks them, and thins the densest ones first until the requested share is reached. That means the slider always has an effect, at any tempo, on any instrument - and the label under it tells you what the current setting comes out at in real numbers.",
+      "translation": "Por eso, el <b>control deslizante de intensidad</b> fija una <i>proporción del material</i> que simplificar, de suave a agresiva. La herramienta mide por sí misma la densidad de cada pasaje, los ordena y simplifica primero los más densos hasta alcanzar la proporción pedida. Eso significa que el control deslizante siempre tiene efecto, con cualquier tempo y en cualquier instrumento, y la etiqueta que hay debajo te dice a qué cifras reales equivale el ajuste actual.",
+      "context": "p"
+    },
+    {
+      "source": "The second slider, <b>In dense runs skip</b>, decides how hard a dense run is treated once it is picked: from skipping every second note (halving the run) up to keeping only one note of six. Of each group the higher note survives, which in a two-voice passage keeps the upper voice carrying the melody. If your file has meaningful velocity differences and you would rather keep the accents, tick <b>Prefer louder notes</b> in the Advanced group.",
+      "translation": "El segundo control deslizante, <b>En tramos densos, omitir</b>, decide con qué dureza se trata un tramo denso una vez elegido: desde saltarse una de cada dos notas (reducir el tramo a la mitad) hasta conservar solo una de cada seis. De cada grupo sobrevive la nota más aguda, lo que en un pasaje a dos voces mantiene la voz superior que lleva la melodía. Si tu archivo tiene diferencias de velocity significativas y prefieres conservar los acentos, marca <b>Preferir las notas más fuertes (acentos)</b> en el grupo Avanzado.",
+      "context": "p"
+    },
+    {
+      "source": "Percussion is treated per drum sound rather than per track, because every drum pitch is its own instrument. A dense crash pattern is thinned as a crash pattern, while a lone accent on another drum inside the same bars survives untouched. Short figures are never thinned at all, so accents and fills do not lose their shape.",
+      "translation": "La percusión se trata por sonido de batería y no por pista, porque cada altura de batería es un instrumento propio. Un patrón denso de crash se simplifica como patrón de crash, mientras que un acento aislado en otro tambor dentro de los mismos compases sobrevive intacto. Las figuras cortas nunca se simplifican, de modo que los acentos y los redobles no pierden su forma.",
+      "context": "p"
+    },
+    {
+      "source": "Dragging the intensity slider with the live preview following it",
+      "translation": "Arrastrando el control deslizante de intensidad mientras la vista previa en directo lo sigue",
+      "context": "attr:aria-label video"
+    },
+    {
+      "source": "Sorry, your browser doesn't support embedded video. <a href=\"screenshots/auto-fit_slider-live.webm\">Download the clip</a>.",
+      "translation": "Tu navegador no admite vídeo integrado. <a href=\"screenshots/auto-fit_slider-live.webm\">Descarga el clip</a>.",
+      "context": "video"
+    },
+    {
+      "source": "The intensity slider driving the preview - the highlighted notes and the summary numbers follow every step of the drag",
+      "translation": "El control deslizante de intensidad dirige la vista previa: las notas resaltadas y las cifras del resumen siguen cada paso del arrastre",
+      "context": "p"
+    },
+    {
+      "source": "Working track by track",
+      "translation": "Trabajar pista por pista",
+      "context": "h2"
+    },
+    {
+      "source": "The right column lists every track with a checkbox, an eye toggle and its own statistics line.",
+      "translation": "La columna derecha enumera cada pista con una casilla, un interruptor de ojo y su propia línea de estadísticas.",
+      "context": "p"
+    },
+    {
+      "source": "<b>Checkboxes</b> pick which tracks may lose notes. <b>All</b>, <b>Visible</b> and <b>None</b> set them in one click. Notes on unticked tracks still count towards voices and density - they simply never get removed. That is how you thin an overloaded cymbal track while every guitar stays exactly as it is.",
+      "translation": "Las <b>casillas</b> eligen qué pistas pueden perder notas. <b>Todas</b>, <b>Visibles</b> y <b>Ninguna</b> las ajustan con un clic. Las notas de las pistas sin marcar siguen contando para las voces y la densidad: simplemente nunca se quitan. Así aligeras una pista de platillos sobrecargada mientras todas las guitarras se quedan exactamente como están.",
+      "context": "li",
+      "hints": {
+        "All": [
+          "Todas"
+        ],
+        "Visible": [
+          "Visibles"
+        ],
+        "None": [
+          "Ninguna",
+          "Ninguno"
+        ]
+      }
+    },
+    {
+      "source": "<b>Each track keeps its own intensity.</b> The slider adjusts the ticked tracks, and the value stays with them: tick the lead guitar and set it mild, then tick the cymbals and set them aggressive - both settings persist and Apply uses all of them together. The <a href=\"#preview\">walkthrough clip</a> further down shows a whole set of tracks being given individual values one after another.",
+      "translation": "<b>Cada pista conserva su propia intensidad.</b> El control deslizante ajusta las pistas marcadas y el valor se queda con ellas: marca la guitarra principal y ponla suave, luego marca los platillos y ponlos agresivos; ambos ajustes se mantienen y Aplicar usa todos a la vez. El <a href=\"#preview\">clip de demostración</a> más abajo muestra cómo se da un valor individual a todo un conjunto de pistas, una tras otra.",
+      "context": "li"
+    },
+    {
+      "source": "<b>The statistics line</b> under each track shows that track's target and how many of its notes the current settings would remove, so you can see immediately which track carries the reduction.",
+      "translation": "<b>La línea de estadísticas</b> bajo cada pista muestra el objetivo de esa pista y cuántas de sus notas quitaría el ajuste actual, para que veas de inmediato qué pista carga con la reducción.",
+      "context": "li"
+    },
+    {
+      "source": "<b>The eye toggle</b> shows and hides the track in the editor, exactly like the Tracks panel - handy because hiding tracks also changes what the voice-load lane displays.",
+      "translation": "<b>El interruptor de ojo</b> muestra y oculta la pista en el editor, igual que el panel Pistas; viene bien porque ocultar pistas también cambia lo que muestra el carril de carga de voces.",
+      "context": "li"
+    },
+    {
+      "source": "The dialog with only the Cymbal track ticked and its own statistics line",
+      "translation": "El diálogo con solo la pista Cymbal marcada y su propia línea de estadísticas",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Only the Cymbal track is ticked: its line shows the track's own target and what that removes, every other track reads \"not applied\" with its note count - and the summary counts the guitars' notes towards the voices all the same",
+      "translation": "Solo está marcada la pista Cymbal: su línea muestra el objetivo propio de la pista y lo que eso quita, todas las demás pistas dicen “no aplicado” con su número de notas - y el resumen cuenta igualmente las notas de las guitarras para las voces",
+      "context": "div"
+    },
+    {
+      "source": "Thinning only what you selected",
+      "translation": "Simplificar solo lo seleccionado",
+      "context": "h2"
+    },
+    {
+      "source": "This is the most precise way to use the tool. Select notes in the editor - a time range, one voice, a couple of individual clashes - then right-click the selection and choose <b>Auto-Fit Voice Load (selection)...</b>. The dialog opens with that selection as its entire world: the statistics count only those notes, the density target applies only to them, and only they can be removed. Everything outside the selection stays exactly as it is, even where it is denser than what you are thinning.",
+      "translation": "Esta es la forma más precisa de usar la herramienta. Selecciona notas en el editor - un rango de tiempo, una voz, un par de choques concretos -, haz clic derecho en la selección y elige <b>Auto-Fit de carga de voces (selección)...</b>. El diálogo se abre con esa selección como todo su mundo: las estadísticas cuentan solo esas notas, el objetivo de densidad se aplica solo a ellas y solo ellas se pueden quitar. Todo lo que queda fuera de la selección se queda exactamente como está, incluso donde es más denso que lo que estás simplificando.",
+      "context": "p",
+      "hints": {
+        "Auto-Fit Voice Load (selection)": [
+          "Auto-Fit de carga de voces (selección)"
+        ]
+      }
+    },
+    {
+      "source": "The track list pre-ticks only the tracks your selection actually touches, so the dialog mirrors what you picked. From there the sliders behave as usual - you are simply working on a smaller piece of music.",
+      "translation": "La lista de pistas marca de antemano solo las pistas que tu selección toca de verdad, de modo que el diálogo refleja lo que elegiste. A partir de ahí los controles deslizantes se comportan como siempre: simplemente trabajas sobre un trozo de música más pequeño.",
+      "context": "p"
+    },
+    {
+      "source": "The full selection workflow from marking notes to applying",
+      "translation": "El flujo completo con una selección, desde marcar las notas hasta aplicar",
+      "context": "attr:aria-label video"
+    },
+    {
+      "source": "Sorry, your browser doesn't support embedded video. <a href=\"screenshots/auto-fit_selection-workflow.webm\">Download the clip</a>.",
+      "translation": "Tu navegador no admite vídeo integrado. <a href=\"screenshots/auto-fit_selection-workflow.webm\">Descarga el clip</a>.",
+      "context": "video"
+    },
+    {
+      "source": "Marking the notes, thinning them, applying - the reduction lands as one <i>Auto-fit voice load</i> step in the protocol, ready to be undone with a single Ctrl+Z",
+      "translation": "Marcar las notas, simplificarlas, aplicar: la reducción queda como un único paso <i>Auto-Fit de carga de voces</i> en el protocolo, listo para deshacerse con un solo Ctrl+Z",
+      "context": "p"
+    },
+    {
+      "source": "Live preview and the open editor",
+      "translation": "Vista previa en directo y el editor abierto",
+      "context": "h2"
+    },
+    {
+      "source": "With <b>Live preview</b> enabled - it is on by default - the notes that would be removed are highlighted as the editor selection while you tune, so you can see the actual notes rather than just a count.",
+      "translation": "Con <b>Vista previa en vivo</b> activada - lo está de forma predeterminada -, las notas que se quitarían se resaltan como selección del editor mientras ajustas, de modo que ves las notas reales y no solo un recuento.",
+      "context": "p"
+    },
+    {
+      "source": "The analysis is useful beyond removing notes, so the dialog can also just hand its result over: <b>Select in editor</b> closes it and leaves the notes it found <i>selected and unchanged</i> - not one of them is removed. From there any editor operation applies to exactly that set. The example that inspired it: on a dense tremolo run, set the skip slider to every 2nd note, press <b>Select in editor</b>, then <b>Transpose Octave Up</b> - and a machine-gun repeat becomes an alternating-octave arpeggio, in one editor operation and without clicking a single note by hand. The same trick works with any other operation: move the found notes to another track, change their velocity, or delete just some of them by hand. The button needs something to hand over, so it stays inactive while the current settings find no notes at all.",
+      "translation": "El análisis es útil más allá de quitar notas, así que el diálogo también puede limitarse a entregar su resultado: <b>Seleccionar en el editor</b> lo cierra y deja las notas que encontró <i>seleccionadas y sin cambios</i>; no se quita ninguna. A partir de ahí, cualquier operación del editor se aplica exactamente a ese conjunto. El ejemplo que lo inspiró: en un tramo denso de trémolo, pon el control de omisión en una de cada 2 notas, pulsa <b>Seleccionar en el editor</b> y después <b>Transponer una octava hacia arriba</b>, y una repetición de ametralladora se convierte en un arpegio de octavas alternas, con una sola operación del editor y sin hacer clic en ninguna nota a mano. El mismo truco funciona con cualquier otra operación: mover las notas encontradas a otra pista, cambiar su velocity o eliminar solo algunas a mano. El botón necesita algo que entregar, así que se queda inactivo mientras los ajustes actuales no encuentran ninguna nota.",
+      "context": "p",
+      "hints": {
+        "Select in editor": [
+          "Seleccionar en el editor"
+        ],
+        "Transpose Octave Up": [
+          "Transponer una octava hacia arriba"
+        ]
+      }
+    },
+    {
+      "source": "That highlight replaces whatever was selected in the editor, and it does so again on every change. Two situations where you may prefer to turn <b>Live preview</b> off: when you want to keep your own selection visible while tuning, and on very large files where recomputing the highlight after every step of a slider drag feels sluggish. With it off, the <b>Preview as selection</b> button shows the affected notes once, on demand - that is what the button is for. While live preview is on it has nothing left to do, because the highlight is already up to date.",
+      "translation": "Ese resaltado sustituye lo que estuviera seleccionado en el editor, y lo hace de nuevo en cada cambio. Hay dos situaciones en las que quizá prefieras desactivar la <b>Vista previa en vivo</b>: cuando quieres mantener visible tu propia selección mientras ajustas, y en archivos muy grandes en los que recalcular el resaltado tras cada paso del arrastre de un control deslizante se siente lento. Con ella desactivada, el botón <b>Vista previa como selección</b> muestra las notas afectadas una vez, a demanda: para eso sirve el botón. Mientras la vista previa en vivo está activada no tiene nada que hacer, porque el resaltado ya está al día.",
+      "context": "p",
+      "hints": {
+        "Preview as selection": [
+          "Vista previa como selección"
+        ]
+      }
+    },
+    {
+      "source": "The dialog does not block the editor. Scroll, zoom and browse the timeline while it is open, compare two views side by side, or toggle track visibility - the preview recomputes itself after every edit, so what is highlighted always matches the current settings. In FFXIV mode the voice-load lane joins in: the full load is drawn in grey and the predicted result on top of it in colour, which turns the lane into a before/after picture of your settings.",
+      "translation": "El diálogo no bloquea el editor. Desplázate, haz zoom y recorre la línea de tiempo mientras está abierto, compara dos vistas en paralelo o activa y desactiva la visibilidad de las pistas: la vista previa se recalcula sola tras cada edición, de modo que lo resaltado siempre coincide con los ajustes actuales. En el modo FFXIV se suma el carril de carga de voces: la carga completa se dibuja en gris y el resultado previsto encima, en color, lo que convierte el carril en una imagen de antes y después de tus ajustes.",
+      "context": "p"
+    },
+    {
+      "source": "The editor stays usable while the dialog is open, the lane redraws, and per-track settings are remembered",
+      "translation": "El editor sigue siendo utilizable con el diálogo abierto, el carril se redibuja y los ajustes por pista se recuerdan",
+      "context": "attr:aria-label video"
+    },
+    {
+      "source": "Sorry, your browser doesn't support embedded video. <a href=\"screenshots/auto-fit_lane-preview.webm\">Download the clip</a>.",
+      "translation": "Tu navegador no admite vídeo integrado. <a href=\"screenshots/auto-fit_lane-preview.webm\">Descarga el clip</a>.",
+      "context": "video"
+    },
+    {
+      "source": "The longer walkthrough: browsing the song with the dialog open, the lane redrawing its grey total against the coloured prediction, and each track keeping the density it was given - tick one track, set its value, move on to the next, and every setting is still there when you apply",
+      "translation": "El recorrido más largo: recorrer la canción con el diálogo abierto, el carril redibujando su total en gris frente a la previsión en color, y cada pista conservando la densidad que se le dio - marca una pista, fija su valor, pasa a la siguiente, y todos los ajustes siguen ahí cuando aplicas",
+      "context": "p"
+    },
+    {
+      "source": "Advanced options",
+      "translation": "Opciones avanzadas",
+      "context": "h2"
+    },
+    {
+      "source": "Voice ceiling",
+      "translation": "Techo de voces",
+      "context": "td>b"
+    },
+    {
+      "source": "How many notes may sound at the same time. In FFXIV mode the default matches the in-game limit; raise it if you only care about the density pass.",
+      "translation": "Cuántas notas pueden sonar a la vez. En el modo FFXIV, el valor predeterminado coincide con el límite del juego; súbelo si solo te importa la pasada de densidad.",
+      "context": "td"
+    },
+    {
+      "source": "Limit chords to N voices per channel",
+      "translation": "Limitar acordes a N voces por canal",
+      "context": "td>b"
+    },
+    {
+      "source": "Caps chord width inside overflow spots, keeping the outer voices. Untick it to leave chord shapes completely alone.",
+      "translation": "Limita la anchura de los acordes dentro de los puntos de desbordamiento, conservando las voces exteriores. Desmárcalo para dejar las formas de los acordes totalmente intactas.",
+      "context": "td"
+    },
+    {
+      "source": "Prefer louder notes (accents)",
+      "translation": "Preferir las notas más fuertes (acentos)",
+      "context": "td>b"
+    },
+    {
+      "source": "Keeps the loudest note of a group instead of the higher one. Meant for raw files whose velocities still carry accents; in files with normalised velocity it makes no difference.",
+      "translation": "Conserva la nota más fuerte de un grupo en lugar de la más aguda. Pensado para archivos en bruto cuyas velocities aún llevan acentos; en archivos con velocity normalizada no cambia nada.",
+      "context": "td"
+    },
+    {
+      "source": "Live preview",
+      "translation": "Vista previa en vivo",
+      "context": "td>b"
+    },
+    {
+      "source": "Highlights the affected notes in the editor while you tune. Turn it off to keep your own selection visible, then use <b>Preview as selection</b> to look at the affected notes when you want to - see <a href=\"#preview\">Live preview and the open editor</a>.",
+      "translation": "Resalta las notas afectadas en el editor mientras ajustas. Desactívala para mantener visible tu propia selección y usa después <b>Vista previa como selección</b> para ver las notas afectadas cuando quieras; consulta <a href=\"#preview\">Vista previa en directo y el editor abierto</a>.",
+      "context": "td",
+      "hints": {
+        "Preview as selection": [
+          "Vista previa como selección"
+        ]
+      }
+    },
+    {
+      "source": "Applying, undo, and repeatability",
+      "translation": "Aplicar, deshacer y repetibilidad",
+      "context": "h2"
+    },
+    {
+      "source": "<b>Apply</b> is the only thing that changes the file, and the whole reduction is a <b>single undo step</b> - one <b>Ctrl+Z</b> brings every note back.",
+      "translation": "<b>Aplicar</b> es lo único que cambia el archivo, y toda la reducción es un <b>único paso de deshacer</b>: un solo <b>Ctrl+Z</b> devuelve todas las notas.",
+      "context": "li",
+      "hints": {
+        "Apply": [
+          "Aplicar"
+        ]
+      }
+    },
+    {
+      "source": "The result is <b>deterministic</b>: the same file with the same settings always produces the same removals, so you can undo, adjust one slider and re-apply to compare.",
+      "translation": "El resultado es <b>determinista</b>: el mismo archivo con los mismos ajustes produce siempre las mismas eliminaciones, así que puedes deshacer, ajustar un control deslizante y volver a aplicar para comparar.",
+      "context": "li"
+    },
+    {
+      "source": "Applying twice keeps thinning - the second pass measures the already thinned material. If you want a different result, undo first instead of stacking passes.",
+      "translation": "Aplicar dos veces sigue simplificando: la segunda pasada mide el material ya simplificado. Si quieres un resultado distinto, deshaz primero en lugar de apilar pasadas.",
+      "context": "li"
+    },
+    {
+      "source": "If you change the track structure while the dialog is open (adding, removing or reordering tracks), the dialog closes itself - its track list belongs to the arrangement it was opened on. Switching to another tab closes it for the same reason: it works on one document. Just open it again.",
+      "translation": "Si cambias la estructura de pistas con el diálogo abierto (añadir, quitar o reordenar pistas), el diálogo se cierra solo: su lista de pistas pertenece al arreglo sobre el que se abrió. Cambiar a otra pestaña lo cierra por el mismo motivo: trabaja sobre un único documento. Basta con abrirlo de nuevo.",
+      "context": "li"
+    },
+    {
+      "source": "With and without FFXIV mode",
+      "translation": "Con y sin el modo FFXIV",
+      "context": "h2"
+    },
+    {
+      "source": "The tool is available in both cases; the difference is context and wording.",
+      "translation": "La herramienta está disponible en ambos casos; la diferencia está en el contexto y en la redacción.",
+      "context": "p"
+    },
+    {
+      "source": "FFXIV Voice Limiter active",
+      "translation": "Limitador de voces de FFXIV activo",
+      "context": "th"
+    },
+    {
+      "source": "Any other MIDI work",
+      "translation": "Cualquier otro trabajo con MIDI",
+      "context": "th"
+    },
+    {
+      "source": "Dialog wording",
+      "translation": "Redacción del diálogo",
+      "context": "td>b"
+    },
+    {
+      "source": "Speaks in FFXIV terms - mixer limits, one performer per track.",
+      "translation": "Habla en términos de FFXIV: límites del mezclador, un intérprete por pista.",
+      "context": "td"
+    },
+    {
+      "source": "Neutral wording about simultaneous notes and dense passages.",
+      "translation": "Redacción neutra sobre notas simultáneas y pasajes densos.",
+      "context": "td"
+    },
+    {
+      "source": "Voice-load lane",
+      "translation": "Carril de carga de voces",
+      "context": "td>b"
+    },
+    {
+      "source": "Visible, and mirrors the preview as a grey/coloured before-after curve.",
+      "translation": "Visible, y refleja la vista previa como una curva de antes y después en gris y color.",
+      "context": "td"
+    },
+    {
+      "source": "Not shown; the dialog's own numbers carry the information.",
+      "translation": "No se muestra; las propias cifras del diálogo aportan la información.",
+      "context": "td"
+    },
+    {
+      "source": "Lane entry point",
+      "translation": "Punto de acceso desde el carril",
+      "context": "td>b"
+    },
+    {
+      "source": "Right-click an overflow range or hotspot to scope the tool to it.",
+      "translation": "Clic derecho en un rango de desbordamiento o punto crítico para limitar la herramienta a él.",
+      "context": "td"
+    },
+    {
+      "source": "Use the Tools menu or a note selection.",
+      "translation": "Usa el menú Herramientas o una selección de notas.",
+      "context": "td"
+    },
+    {
+      "source": "Letting the AI do it",
+      "translation": "Dejar que lo haga la IA",
+      "context": "h2"
+    },
+    {
+      "source": "MidiPilot can run the same thinning engine through the <code>auto_fit_voice_load</code> tool, with the dialog's global options: a tick range, the voice ceiling, the chord limit and the density settings. The dialog-only refinements - picking tracks and giving each its own intensity - stay in the dialog; the tool always works across all tracks with one density target. It defaults to a dry run: the agent reports what would be removed and asks for your confirmation before the real pass, which is again a single undo step.",
+      "translation": "MidiPilot puede ejecutar el mismo motor de simplificación mediante la herramienta <code>auto_fit_voice_load</code>, con las opciones globales del diálogo: un rango de ticks, el techo de voces, el límite de acordes y los ajustes de densidad. Los refinamientos exclusivos del diálogo - elegir pistas y dar a cada una su propia intensidad - se quedan en el diálogo; la herramienta siempre trabaja en todas las pistas con un único objetivo de densidad. Por defecto hace un simulacro: el agente informa de lo que se quitaría y pide tu confirmación antes de la pasada real, que de nuevo es un solo paso de deshacer.",
+      "context": "p"
+    },
+    {
+      "source": "One default differs on purpose. The dialog opens with a mild density target of 10%, because thinning by taste is what a person came for. The tool starts at <b>0</b>: an agent fixes the real overflows and leaves density alone unless you ask for it, so a dry run on a perfectly healthy file does not come back with hundreds of notes to remove. Ask for it in words - \"and thin the densest 15%\" - and the agent passes the target along.",
+      "translation": "Un valor predeterminado difiere a propósito. El diálogo se abre con un objetivo de densidad suave del 10 %, porque simplificar a gusto es a lo que viene una persona. La herramienta empieza en <b>0</b>: un agente arregla los desbordamientos reales y deja la densidad en paz salvo que se lo pidas, de modo que un simulacro en un archivo perfectamente sano no devuelve cientos de notas que quitar. Pídelo con palabras - “y simplifica el 15 % más denso” - y el agente pasa el objetivo.",
+      "context": "p"
+    },
+    {
+      "source": "The tool lives in the FFXIV bundle, so it appears once FFXIV mode is on; the agent can switch the mode on itself when you ask for something that needs it. Combined with the read-only <code>analyze_voice_load</code> tool the agent can find the heavy spots first and then propose a reduction - see <a href=\"midipilot.html\">MidiPilot</a> and the <a href=\"ffxiv-voice-limiter.html#ai-tool\">Voice Limiter's AI tools</a>.",
+      "translation": "La herramienta vive en el paquete de FFXIV, por lo que aparece cuando el modo FFXIV está activado; el agente puede activar el modo por sí mismo cuando le pides algo que lo necesita. Junto con la herramienta de solo lectura <code>analyze_voice_load</code>, el agente puede encontrar primero los puntos pesados y proponer después una reducción; consulta <a href=\"midipilot.html\">MidiPilot</a> y las <a href=\"ffxiv-voice-limiter.html#ai-tool\">herramientas de IA del Limitador de voces</a>.",
+      "context": "p"
+    },
+    {
+      "source": "<b>Start with a selection.</b> A small, well-chosen selection tells you more about the tool than a whole-song pass, and it is trivial to undo.",
+      "translation": "<b>Empieza con una selección.</b> Una selección pequeña y bien elegida te enseña más sobre la herramienta que una pasada por toda la canción, y es trivial deshacerla.",
+      "context": "li"
+    },
+    {
+      "source": "<b>One problem at a time.</b> If cymbals are the issue, tick only that track. Spreading a reduction across everything is rarely what a song needs.",
+      "translation": "<b>Un problema cada vez.</b> Si el problema son los platillos, marca solo esa pista. Repartir una reducción por todo rara vez es lo que necesita una canción.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Watch the summary, not the slider.</b> The percentage in the summary box is the honest number - the slider is a target, and short figures are deliberately protected.",
+      "translation": "<b>Mira el resumen, no el control deslizante.</b> El porcentaje del cuadro de resumen es la cifra honesta: el control deslizante es un objetivo, y las figuras cortas se protegen a propósito.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Use side-by-side views.</b> Open the same file in two panes and keep one at the original state while you thin the other; the modeless dialog lets you compare while tuning.",
+      "translation": "<b>Usa vistas en paralelo.</b> Abre el mismo archivo en dos paneles y deja uno en el estado original mientras simplificas el otro; el diálogo no modal te permite comparar mientras ajustas.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Run it after the structural tools.</b> Splitting drums or fixing channels changes what shares a track, so thin the arrangement once it has its final shape - see <a href=\"ffxiv-drum-split.html\">FFXIV Drum Split</a> and <a href=\"ffxiv-channel-fixer.html\">Fix X|V Channels</a>.",
+      "translation": "<b>Ejecútalo después de las herramientas estructurales.</b> Dividir la batería o corregir canales cambia qué comparte pista, así que simplifica el arreglo cuando ya tenga su forma final; consulta <a href=\"ffxiv-drum-split.html\">División de batería de FFXIV</a> y <a href=\"ffxiv-channel-fixer.html\">Corregir canales X|V</a>.",
+      "context": "li"
+    },
+    {
+      "source": "<a href=\"ffxiv-voice-limiter.html\">FFXIV Voice Limiter</a> - the gauge and lane that show where a file is too heavy",
+      "translation": "<a href=\"ffxiv-voice-limiter.html\">Limitador de voces de FFXIV</a> - el indicador y el carril que muestran dónde un archivo es demasiado pesado",
+      "context": "li"
+    },
+    {
+      "source": "<a href=\"ffxiv-drum-split.html\">FFXIV Drum Split</a> - split a GM drum kit into playable percussion tracks",
+      "translation": "<a href=\"ffxiv-drum-split.html\">División de batería de FFXIV</a> - divide un kit de batería GM en pistas de percusión que se pueden tocar",
+      "context": "li"
+    },
+    {
+      "source": "<a href=\"ffxiv-channel-fixer.html\">Fix X|V Channels</a> - set up channels and tracks for an in-game performance",
+      "translation": "<a href=\"ffxiv-channel-fixer.html\">Corregir canales X|V</a> - prepara canales y pistas para una interpretación en el juego",
+      "context": "li"
+    },
+    {
+      "source": "<a href=\"editing-midi-files.html\">Editing MIDI Files</a> - selections, tools and the editor basics this tool builds on",
+      "translation": "<a href=\"editing-midi-files.html\">Edición de archivos MIDI</a> - selecciones, herramientas y los fundamentos del editor en los que se apoya esta herramienta",
+      "context": "li"
+    },
+    {
+      "source": "<a href=\"midipilot.html\">MidiPilot</a> - running the same reduction through the AI",
+      "translation": "<a href=\"midipilot.html\">MidiPilot</a> - ejecutar la misma reducción mediante la IA",
+      "context": "li"
+    }
+  ]
+}

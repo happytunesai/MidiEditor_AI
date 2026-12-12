@@ -12493,7 +12493,7 @@ Das GPU-Kontingent deines Hugging-Face-Kontos ist vorerst aufgebraucht.</transla
     </message>
     <message>
         <source>Models whose name does not end in &quot;(native)&quot; run on these servers: by default the public Hugging Face Spaces, or a local copy of a Space (for example http://127.0.0.1:7861). With such a model the prompt material - the selection or the bars - is sent to that server. A model running on this PC sends nothing anywhere.</source>
-        <translation>Modelle, deren Name nicht auf „(native)“ endet, laufen auf diesen Servern: standardmäßig auf den öffentlichen Hugging-Face-Spaces oder auf einer lokalen Kopie eines Space (zum Beispiel http://127.0.0.1:7861). Bei einem solchen Modell wird das Prompt-Material - die Auswahl oder die Takte - an diesen Server gesendet. Ein Modell, das auf diesem PC läuft, sendet nichts irgendwohin.</translation>
+        <translation>Modelle, deren Name nicht auf „(nativ)“ endet, laufen auf diesen Servern: standardmäßig auf den öffentlichen Hugging-Face-Spaces oder auf einer lokalen Kopie eines Space (zum Beispiel http://127.0.0.1:7861). Bei einem solchen Modell wird das Prompt-Material - die Auswahl oder die Takte - an diesen Server gesendet. Ein Modell, das auf diesem PC läuft, sendet nichts irgendwohin.</translation>
     </message>
     <message>
         <source>midi-composer server:</source>
@@ -17320,7 +17320,7 @@ unabhängig vom Modell - für MidiPilot und für verbundene MCP-Clients.</transl
     </message>
     <message>
         <source>no model loaded - the models marked (native) and the transcriber run here while they are used</source>
-        <translation>kein Modell geladen - die mit (native) markierten Modelle und die Transkription laufen hier, solange sie benutzt werden</translation>
+        <translation>kein Modell geladen - die mit (nativ) markierten Modelle und die Transkription laufen hier, solange sie benutzt werden</translation>
     </message>
     <message>
         <source>%1 (models %2)</source>
@@ -18557,7 +18557,7 @@ Das GPU-Kontingent deines Hugging-Face-Kontos ist vorerst aufgebraucht. Fortsetz
     </message>
     <message>
         <source>The model that writes the notes. With Orpheus (asigalov61) every continue and variation comes from Orpheus (10 variants, the strongest continuation) while new material (compose) comes from midi-composer (skytnt), which takes tempo, meter, key and instruments natively. &quot;As in the plan&quot; uses the plan&apos;s &quot;model&quot; field. Models marked &quot;(native)&quot; run inside the editor - choose them with &quot;Models...&quot;. An Orpheus model on this PC composes with a midi-composer model on this PC: install one too. The build&apos;s first line names the models and where they run.</source>
-        <translation>Das Modell, das die Noten schreibt. Mit Orpheus (asigalov61) stammt jede Fortsetzung und Variation von Orpheus (10 Varianten, die stärkste Fortsetzung), während neues Material (Komposition) von midi-composer (skytnt) kommt, das Tempo, Taktart, Tonart und Instrumente nativ übernimmt. „Wie im Plan“ verwendet das Feld „model“ des Plans. Modelle mit „(native)“ laufen im Editor - wähle sie mit „Modelle...“. Ein Orpheus-Modell auf diesem PC komponiert mit einem midi-composer-Modell auf diesem PC: Installiere auch eines. Die erste Zeile der Erstellung nennt die Modelle und wo sie laufen.</translation>
+        <translation>Das Modell, das die Noten schreibt. Mit Orpheus (asigalov61) stammt jede Fortsetzung und Variation von Orpheus (10 Varianten, die stärkste Fortsetzung), während neues Material (Komposition) von midi-composer (skytnt) kommt, das Tempo, Taktart, Tonart und Instrumente nativ übernimmt. „Wie im Plan“ verwendet das Feld „model“ des Plans. Modelle mit „(nativ)“ laufen im Editor - wähle sie mit „Modelle...“. Ein Orpheus-Modell auf diesem PC komponiert mit einem midi-composer-Modell auf diesem PC: Installiere auch eines. Die erste Zeile der Erstellung nennt die Modelle und wo sie laufen.</translation>
     </message>
     <message>
         <source>Models...</source>

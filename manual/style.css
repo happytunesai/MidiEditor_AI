@@ -432,7 +432,8 @@ video.lightbox-thumb:hover {
 /* Responsive */
 @media (max-width: 700px) {
     body {
-        padding: 1rem;
+        /* Keep the room for the fixed navigation above the page (site.css keeps a first paragraph below the Manual button). */
+        padding: calc(var(--nav-height, 0px) + var(--subnav-height, 0px) + 2rem) 1rem 1rem;
         font-size: 15px;
     }
 

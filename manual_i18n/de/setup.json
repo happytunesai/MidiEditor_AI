@@ -1,0 +1,439 @@
+{
+  "language": "de",
+  "page": "setup.html",
+  "segments": [
+    {
+      "source": "Setting up MidiEditor - MidiEditor AI Manual",
+      "translation": "MidiEditor einrichten - MidiEditor AI Handbuch",
+      "context": "title"
+    },
+    {
+      "source": "Setting up MidiEditor",
+      "translation": "MidiEditor einrichten",
+      "context": "h1"
+    },
+    {
+      "source": "Midi I/O",
+      "translation": "MIDI-Ein-/Ausgabe",
+      "context": "h2"
+    },
+    {
+      "source": "MidiEditor has to be correctly configured in order to be able to send data to a Midi device which is connected to the computer and (if required) to receive any data in order to allow <a href=\"playback.html#recording\">recording</a>. If not correctly configured, MidiEditor can be used to edit Midi files; however, you won't be able to listen to the music. MidiEditor AI includes a built-in <a href=\"soundfont.html\">FluidSynth SoundFont player</a> - if you don't have an external MIDI device, the SoundFont output works out of the box.",
+      "translation": "MidiEditor muss richtig konfiguriert sein, damit er Daten an ein MIDI-Gerät senden kann, das am Computer angeschlossen ist, und (falls nötig) Daten empfangen kann, um die <a href=\"playback.html#recording\">Aufnahme</a> zu ermöglichen. Ist er nicht richtig konfiguriert, kannst du mit MidiEditor zwar MIDI-Dateien bearbeiten, die Musik aber nicht anhören. MidiEditor AI enthält einen eingebauten <a href=\"soundfont.html\">FluidSynth-SoundFont-Player</a> - wenn du kein externes MIDI-Gerät hast, funktioniert die SoundFont-Ausgabe sofort.",
+      "context": "p"
+    },
+    {
+      "source": "To select the input or output device click &quot;Settings..&quot; in the <a href=\"editor-and-components.html#midi\">MIDI menu in the menubar</a>. In the list on the left-hand side of the upcoming dialog, please select the card &quot;Midi I/O&quot;. This will show two lists which show all available input/output devices.",
+      "translation": "Um das Ein- oder Ausgabegerät auszuwählen, klicke im <a href=\"editor-and-components.html#midi\">MIDI-Menü der Menüleiste</a> auf „Einstellungen...“. Wähle in der Liste auf der linken Seite des Dialogs die Seite „MIDI-Ein-/Ausgabe“. Sie zeigt zwei Listen mit allen verfügbaren Ein- und Ausgabegeräten.",
+      "context": "p"
+    },
+    {
+      "source": "Select in-/and output from the lists and click &quot;Close&quot;.",
+      "translation": "Wähle Ein- und Ausgabe aus den Listen und klicke auf „Schließen“.",
+      "context": "p"
+    },
+    {
+      "source": "On startup, MidiEditor will always try to connect to the devices which have been used during the last session.",
+      "translation": "Beim Start versucht MidiEditor immer, sich mit den Geräten zu verbinden, die in der letzten Sitzung verwendet wurden.",
+      "context": "p"
+    },
+    {
+      "source": "The same card also holds the <b>FluidSynth Settings</b>: the list of active SoundFonts with its <b>Add...</b>, <b>Remove</b>, <b>Up</b> / <b>Down</b> and <b>Download Default...</b> buttons, plus the audio driver, sample rate, reverb engine and gain. <b>Download Default...</b> offers a selection of ready-made SoundFonts - a general-purpose GM set among them - and installs them into the program's <a href=\"#files\">SoundFont folder</a>. See <a href=\"soundfont.html\">SoundFonts &amp; FluidSynth</a> for what the individual settings do.",
+      "translation": "Auf derselben Seite findest du auch die <b>FluidSynth-Einstellungen</b>: die Liste der aktiven SoundFonts mit den Schaltflächen <b>Hinzufügen...</b>, <b>Entfernen</b>, <b>Nach oben</b> / <b>Nach unten</b> und <b>Standard herunterladen...</b>, dazu Audiotreiber, Samplerate, Hall-Engine und Verstärkung. <b>Standard herunterladen...</b> bietet eine Auswahl fertiger SoundFonts an - darunter ein universelles GM-Set - und installiert sie im <a href=\"#files\">SoundFont-Ordner</a> des Programms. Was die einzelnen Einstellungen bewirken, steht unter <a href=\"soundfont.html\">SoundFonts &amp; FluidSynth</a>.",
+      "context": "p",
+      "hints": {
+        "FluidSynth Settings": [
+          "FluidSynth-Einstellungen"
+        ],
+        "Add": [
+          "Hinzufügen"
+        ],
+        "Remove": [
+          "Entfernen"
+        ],
+        "Up": [
+          "Nach oben"
+        ],
+        "Down": [
+          "Nach unten"
+        ],
+        "Download Default": [
+          "Standard herunterladen"
+        ]
+      }
+    },
+    {
+      "source": "Making the Input Device audible",
+      "translation": "Das Eingabegerät hörbar machen",
+      "context": "h2"
+    },
+    {
+      "source": "A lot of Midi devices which allow you to input Midi data are not audible but need a connected computer to generate sounds (similar to MidiEditor). When having chosen a valid output device, you can pass all notes played at the input device to the output device which makes the played notes audible. Select the option &quot;Connect Midi In/Out&quot; in the <a href=\"editor-and-components.html#midi\">MIDI menu in the menubar</a> or in the toolbar.",
+      "translation": "Viele MIDI-Geräte, mit denen du MIDI-Daten eingeben kannst, geben selbst keinen Ton von sich, sondern brauchen einen angeschlossenen Computer, der die Klänge erzeugt (ähnlich wie MidiEditor). Hast du ein gültiges Ausgabegerät gewählt, kannst du alle Noten, die am Eingabegerät gespielt werden, an das Ausgabegerät weiterleiten, sodass die gespielten Noten hörbar werden. Wähle dazu die Option „MIDI-Ein-/Ausgang verbinden“ im <a href=\"editor-and-components.html#midi\">MIDI-Menü der Menüleiste</a> oder in der Symbolleiste.",
+      "context": "p"
+    },
+    {
+      "source": "Starting Synthesizers along with MidiEditor",
+      "translation": "Synthesizer zusammen mit MidiEditor starten",
+      "context": "h2"
+    },
+    {
+      "source": "There are a lot of synthesizers MidiEditor can use to produce its sound with. However, some of those synthesizers have to be started each time you start MidiEditor, as they are not running by default.",
+      "translation": "MidiEditor kann mit vielen Synthesizern Klänge erzeugen. Einige davon müssen aber bei jedem Start von MidiEditor gestartet werden, weil sie nicht standardmäßig laufen.",
+      "context": "p"
+    },
+    {
+      "source": "To start a software each time when MidiEditor is started, you can set a start-command which is executed at each startup of the editor. To enter this command, click the menu entry &quot;Settings...&quot; in the <a href=\"editor-and-components.html#midi\">MIDI menu in the menubar</a>. Select the card &quot;Additional Midi Settings&quot; and enter your start command in the according field. The output of the started component will be visible (after the next startup) in the text area below this field.",
+      "translation": "Um eine Software bei jedem Start von MidiEditor zu starten, kannst du einen Startbefehl festlegen, der bei jedem Start des Editors ausgeführt wird. Klicke dazu im <a href=\"editor-and-components.html#midi\">MIDI-Menü der Menüleiste</a> auf den Eintrag „Einstellungen...“. Wähle die Seite „Weitere MIDI-Einstellungen“ und gib deinen Startbefehl im entsprechenden Feld ein. Die Ausgabe der gestarteten Komponente ist (nach dem nächsten Start) im Textbereich unter diesem Feld zu sehen.",
+      "context": "p"
+    },
+    {
+      "source": "Automatic Updates",
+      "translation": "Automatische Updates",
+      "context": "h2"
+    },
+    {
+      "source": "MidiEditor AI checks for new versions on GitHub at each startup. When a newer version is available, you will see the <b>Update Available</b> dialog:",
+      "translation": "MidiEditor AI sucht bei jedem Start auf GitHub nach neuen Versionen. Ist eine neuere Version verfügbar, siehst du den Dialog <b>Update verfügbar</b>:",
+      "context": "p",
+      "hints": {
+        "Update Available": [
+          "Update verfügbar"
+        ]
+      }
+    },
+    {
+      "source": "Update Available dialog showing version comparison and four action buttons",
+      "translation": "Dialog „Update verfügbar“ mit Versionsvergleich und vier Schaltflächen",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "You have four options:",
+      "translation": "Du hast vier Möglichkeiten:",
+      "context": "p"
+    },
+    {
+      "source": "Update Now",
+      "translation": "Jetzt aktualisieren",
+      "context": "td>b",
+      "hints": {
+        "Update Now": [
+          "Jetzt aktualisieren"
+        ]
+      }
+    },
+    {
+      "source": "Downloads the update, saves your open file, replaces the application in-place, and restarts automatically. Your MIDI file will be reopened after restart.",
+      "translation": "Lädt das Update herunter, speichert deine geöffnete Datei, ersetzt die Anwendung an Ort und Stelle und startet automatisch neu. Deine MIDI-Datei wird nach dem Neustart wieder geöffnet.",
+      "context": "td"
+    },
+    {
+      "source": "After Exit",
+      "translation": "Nach dem Beenden",
+      "context": "td>b",
+      "hints": {
+        "After Exit": [
+          "Nach dem Beenden"
+        ]
+      }
+    },
+    {
+      "source": "Downloads the update in the background. The update will be applied when you close the application.",
+      "translation": "Lädt das Update im Hintergrund herunter. Das Update wird angewendet, wenn du die Anwendung schließt.",
+      "context": "td"
+    },
+    {
+      "source": "Download Manual",
+      "translation": "Handbuch herunterladen",
+      "context": "td>b",
+      "hints": {
+        "Download Manual": [
+          "Handbuch herunterladen"
+        ]
+      }
+    },
+    {
+      "source": "Opens the GitHub release page in your browser for manual download.",
+      "translation": "Öffnet die GitHub-Release-Seite in deinem Browser zum manuellen Download.",
+      "context": "td"
+    },
+    {
+      "source": "Skip",
+      "translation": "Überspringen",
+      "context": "td>b",
+      "hints": {
+        "Skip": [
+          "Überspringen"
+        ]
+      }
+    },
+    {
+      "source": "Dismisses the notification. You will be reminded again at next startup.",
+      "translation": "Schließt die Benachrichtigung. Beim nächsten Start wirst du wieder erinnert.",
+      "context": "td"
+    },
+    {
+      "source": "When you choose <b>Update Now</b> or <b>After Exit</b>, a progress dialog shows the download status:",
+      "translation": "Wenn du <b>Jetzt aktualisieren</b> oder <b>Nach dem Beenden</b> wählst, zeigt ein Fortschrittsdialog den Stand des Downloads:",
+      "context": "p",
+      "hints": {
+        "Update Now": [
+          "Jetzt aktualisieren"
+        ],
+        "After Exit": [
+          "Nach dem Beenden"
+        ]
+      }
+    },
+    {
+      "source": "Download progress dialog showing percentage and file size",
+      "translation": "Download-Fortschrittsdialog mit Prozentangabe und Dateigröße",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "If you chose <b>After Exit</b>, a confirmation message appears:",
+      "translation": "Hast du <b>Nach dem Beenden</b> gewählt, erscheint eine Bestätigung:",
+      "context": "p",
+      "hints": {
+        "After Exit": [
+          "Nach dem Beenden"
+        ]
+      }
+    },
+    {
+      "source": "Update Scheduled confirmation dialog",
+      "translation": "Bestätigungsdialog „Update geplant“",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "<b>How it works:</b> The updater renames the running EXE to <code>.bak</code>, extracts the new version from the downloaded ZIP, and launches the new EXE. Old <code>.bak</code> files are automatically cleaned up on the next startup. No external installer or batch file is needed.",
+      "translation": "<b>So funktioniert es:</b> Der Updater benennt die laufende EXE in <code>.bak</code> um, entpackt die neue Version aus dem heruntergeladenen ZIP und startet die neue EXE. Alte <code>.bak</code>-Dateien werden beim nächsten Start automatisch aufgeräumt. Ein externer Installer oder eine Batch-Datei ist nicht nötig.",
+      "context": "p"
+    },
+    {
+      "source": "To disable the automatic update check at startup, open the Settings dialog, go to <b>System &amp; Performance</b> and untick <b>Check for updates at startup</b> in the <b>Updates</b> group. With the box unticked, MidiEditor AI does not contact GitHub at all. Make sure your firewall allows MidiEditor AI to connect to <code>api.github.com</code>.",
+      "translation": "Um die automatische Update-Suche beim Start abzuschalten, öffne den Einstellungsdialog, gehe zu <b>System und Leistung</b> und entferne in der Gruppe <b>Updates</b> den Haken bei <b>Beim Start nach Updates suchen</b>. Ist der Haken entfernt, nimmt MidiEditor AI überhaupt keinen Kontakt zu GitHub auf. Achte darauf, dass deine Firewall MidiEditor AI die Verbindung zu <code>api.github.com</code> erlaubt.",
+      "context": "p",
+      "hints": {
+        "System & Performance": [
+          "System und Leistung"
+        ],
+        "Check for updates at startup": [
+          "Beim Start nach Updates suchen"
+        ],
+        "Updates": [
+          "Updates"
+        ]
+      }
+    },
+    {
+      "source": "<b>Platforms:</b> ready-made downloads are Windows builds, and the in-place update described above is a Windows feature. On macOS the program is built from source; the update check there simply opens the releases page in your browser instead of replacing the application.",
+      "translation": "<b>Plattformen:</b> Fertige Downloads gibt es als Windows-Builds, und das oben beschriebene Update an Ort und Stelle ist eine Windows-Funktion. Unter macOS wird das Programm aus dem Quellcode gebaut; die Update-Suche öffnet dort lediglich die Releases-Seite in deinem Browser, statt die Anwendung zu ersetzen.",
+      "context": "p"
+    },
+    {
+      "source": "GPU acceleration",
+      "translation": "GPU-Beschleunigung",
+      "context": "h2"
+    },
+    {
+      "source": "<b>Edit &rarr; Settings &rarr; System &amp; Performance</b> has an <b>Enable GPU acceleration for MIDI events</b> switch. With it on, the piano roll and the velocity/controller lane are drawn through OpenGL instead of the CPU renderer. It is off by default; changes apply after a restart.",
+      "translation": "Unter <b>Bearbeiten &rarr; Einstellungen &rarr; System und Leistung</b> gibt es den Schalter <b>GPU-Beschleunigung für MIDI-Ereignisse aktivieren</b>. Ist er an, werden die Pianorolle und die Anschlagstärke-/Controller-Leiste über OpenGL statt über den CPU-Renderer gezeichnet. Standardmäßig ist er aus; Änderungen gelten nach einem Neustart.",
+      "context": "p",
+      "hints": {
+        "Edit": [
+          "Bearbeiten"
+        ],
+        "Settings": [
+          "Einstellungen"
+        ],
+        "System & Performance": [
+          "System und Leistung"
+        ],
+        "Enable GPU acceleration for MIDI events": [
+          "GPU-Beschleunigung für MIDI-Ereignisse aktivieren"
+        ]
+      }
+    },
+    {
+      "source": "<b>The page tells you what is actually running.</b> The line under the switch reads <i>Active now: OpenGL (GPU acceleration)</i> or <i>Active now: software rendering</i>, and if the two disagree with the checkbox it says why - for example that GPU acceleration is ignored on a display with UI scaling (125&nbsp;%, 150&nbsp;%) unless <b>Ignore system UI scaling</b> is enabled on the same page, or that the change waits for a restart.",
+      "translation": "<b>Die Seite zeigt dir, was tatsächlich läuft.</b> Die Zeile unter dem Schalter lautet <i>Derzeit aktiv: OpenGL (GPU-Beschleunigung)</i> oder <i>Derzeit aktiv: Software-Rendering</i>, und wenn beides nicht zum Kontrollkästchen passt, nennt sie den Grund - zum Beispiel dass die GPU-Beschleunigung auf einem Bildschirm mit UI-Skalierung (125&nbsp;%, 150&nbsp;%) ignoriert wird, solange <b>Skalierung der Oberfläche durch das System ignorieren</b> auf derselben Seite nicht aktiviert ist, oder dass die Änderung auf einen Neustart wartet.",
+      "context": "li",
+      "hints": {
+        "Ignore system UI scaling": [
+          "Skalierung der Oberfläche durch das System ignorieren"
+        ]
+      }
+    },
+    {
+      "source": "<b>Software anti-aliasing and smooth pixmap transforms</b> shape the note grid in both renderers, so they stay available with GPU acceleration on. <b>MSAA</b>, <b>VSync</b> and <b>hardware smooth transforms</b> only matter for the OpenGL renderer. Anti-aliasing, smooth pixmap transforms and hardware smooth transforms take effect the moment you change them, however the settings dialog is closed afterwards; MSAA and VSync apply on the next start.",
+      "translation": "<b>Software-Kantenglättung und weiche Pixmap-Transformationen</b> prägen das Notenraster in beiden Renderern und bleiben daher auch bei eingeschalteter GPU-Beschleunigung verfügbar. <b>MSAA</b>, <b>VSync</b> und <b>weiche Hardware-Transformationen</b> spielen nur für den OpenGL-Renderer eine Rolle. Kantenglättung, weiche Pixmap-Transformationen und weiche Hardware-Transformationen wirken sofort, wenn du sie änderst, egal wie der Einstellungsdialog danach geschlossen wird; MSAA und VSync gelten beim nächsten Start.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Editing is identical in both modes</b> - every tool, shortcut, context menu and tooltip works the same way; only the drawing path differs.",
+      "translation": "<b>Das Bearbeiten ist in beiden Modi identisch</b> - jedes Werkzeug, jedes Tastenkürzel, jedes Kontextmenü und jeder Tooltip funktioniert gleich; nur der Zeichenweg ist ein anderer.",
+      "context": "li"
+    },
+    {
+      "source": "Portable Mode",
+      "translation": "Portable-Modus",
+      "context": "h2"
+    },
+    {
+      "source": "In <b>Portable Mode</b> MidiEditor AI keeps its configuration inside its own folder instead of the system's settings store. The complete installation - program, SoundFonts, logs, custom prompts <i>and</i> your configuration - then travels as one folder: copy it to a USB stick, run it on another machine, and it looks and behaves exactly like the one you left.",
+      "translation": "Im <b>Portable-Modus</b> speichert MidiEditor AI seine Konfiguration im eigenen Ordner statt im Einstellungsspeicher des Systems. Die komplette Installation - Programm, SoundFonts, Logs, eigene Prompts <i>und</i> deine Konfiguration - wandert dann als ein Ordner mit: Kopiere ihn auf einen USB-Stick, starte ihn auf einem anderen Rechner, und er sieht aus und verhält sich genau wie der, den du verlassen hast.",
+      "context": "p"
+    },
+    {
+      "source": "There are two ways to switch it on, and they do the same thing:",
+      "translation": "Es gibt zwei Wege, ihn einzuschalten, und beide bewirken dasselbe:",
+      "context": "p"
+    },
+    {
+      "source": "Put an <b>empty file named <code>portable.txt</code></b> next to <code>MidiEditorAI.exe</code>.",
+      "translation": "Lege eine <b>leere Datei namens <code>portable.txt</code></b> neben <code>MidiEditorAI.exe</code>.",
+      "context": "li"
+    },
+    {
+      "source": "Or start the program with the <code>--portable</code> command-line switch.",
+      "translation": "Oder starte das Programm mit dem Kommandozeilenschalter <code>--portable</code>.",
+      "context": "li"
+    },
+    {
+      "source": "With either marker in place, all settings are written to a <code>config</code> folder beside the executable (<code>config/MidiEditor/NONE.ini</code>) instead of the Windows registry.",
+      "translation": "Ist eine der beiden Markierungen vorhanden, werden alle Einstellungen in einen Ordner <code>config</code> neben der ausführbaren Datei geschrieben (<code>config/MidiEditor/NONE.ini</code>) statt in die Windows-Registrierung.",
+      "context": "p"
+    },
+    {
+      "source": "<b>Your existing settings come along.</b> On the first portable start the configuration is copied over once from the normal location, so the portable copy opens with the providers, themes, keybindings and layout you already had.",
+      "translation": "<b>Deine bisherigen Einstellungen kommen mit.</b> Beim ersten Portable-Start wird die Konfiguration einmalig vom normalen Speicherort kopiert, sodass die portable Kopie mit den Anbietern, Designs, Tastenkürzeln und dem Layout startet, die du schon hattest.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Nothing is removed.</b> The original settings stay where they were. Delete <code>portable.txt</code> (or drop the switch) and the program is back on the normal configuration, exactly as you left it.",
+      "translation": "<b>Nichts wird entfernt.</b> Die ursprünglichen Einstellungen bleiben, wo sie waren. Löschst du <code>portable.txt</code> (oder lässt den Schalter weg), nutzt das Programm wieder die normale Konfiguration, genau wie du sie verlassen hast.",
+      "context": "li"
+    },
+    {
+      "source": "<b>The folder carries everything.</b> SoundFonts, logs and custom prompt files already live next to the program - see <a href=\"#files\">Where MidiEditor AI keeps its files</a> - and the <code>config</code> folder adds the last missing piece.",
+      "translation": "<b>Der Ordner trägt alles.</b> SoundFonts, Logs und eigene Prompt-Dateien liegen schon neben dem Programm - siehe <a href=\"#files\">Wo MidiEditor AI seine Dateien ablegt</a> - und der Ordner <code>config</code> liefert das letzte fehlende Stück.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Without the marker nothing changes.</b> A regular installation keeps using the system's settings store and never reads or writes <code>config</code>.",
+      "translation": "<b>Ohne die Markierung ändert sich nichts.</b> Eine normale Installation nutzt weiter den Einstellungsspeicher des Systems und liest oder schreibt nie <code>config</code>.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Restarts stay portable.</b> When the program restarts itself - after a theme change or an update - it stays in Portable Mode even if you only used the command-line switch.",
+      "translation": "<b>Neustarts bleiben portabel.</b> Startet sich das Programm selbst neu - nach einem Designwechsel oder einem Update -, bleibt es im Portable-Modus, auch wenn du nur den Kommandozeilenschalter benutzt hast.",
+      "context": "li"
+    },
+    {
+      "source": "Where MidiEditor AI keeps its files",
+      "translation": "Wo MidiEditor AI seine Dateien ablegt",
+      "context": "h2"
+    },
+    {
+      "source": "Settings and data files are two different things and they are stored in two different places. <b>Data files</b> - the log files, the SoundFont folder and your custom system prompts - live in the program's data folder:",
+      "translation": "Einstellungen und Datendateien sind zweierlei und liegen an zwei verschiedenen Orten. <b>Datendateien</b> - die Logdateien, der SoundFont-Ordner und deine eigenen Systemprompts - liegen im Datenordner des Programms:",
+      "context": "p"
+    },
+    {
+      "source": "Situation",
+      "translation": "Situation",
+      "context": "th"
+    },
+    {
+      "source": "Data folder",
+      "translation": "Datenordner",
+      "context": "th"
+    },
+    {
+      "source": "Windows",
+      "translation": "Windows",
+      "context": "td"
+    },
+    {
+      "source": "The folder the program is in, next to <code>MidiEditorAI.exe</code>.",
+      "translation": "Der Ordner, in dem das Programm liegt, neben <code>MidiEditorAI.exe</code>.",
+      "context": "td"
+    },
+    {
+      "source": "macOS / Linux",
+      "translation": "macOS / Linux",
+      "context": "td"
+    },
+    {
+      "source": "The per-user application data folder, created on first start.",
+      "translation": "Der Anwendungsdatenordner des jeweiligen Benutzers, der beim ersten Start angelegt wird.",
+      "context": "td"
+    },
+    {
+      "source": "<a href=\"#portable\">Portable Mode</a> (any platform)",
+      "translation": "<a href=\"#portable\">Portable-Modus</a> (jede Plattform)",
+      "context": "td"
+    },
+    {
+      "source": "The folder the program is in - that is what portable means.",
+      "translation": "Der Ordner, in dem das Programm liegt - das bedeutet portable.",
+      "context": "td"
+    },
+    {
+      "source": "What you will find there:",
+      "translation": "Was du dort findest:",
+      "context": "p"
+    },
+    {
+      "source": "File or folder",
+      "translation": "Datei oder Ordner",
+      "context": "th"
+    },
+    {
+      "source": "Contents",
+      "translation": "Inhalt",
+      "context": "th"
+    },
+    {
+      "source": "The bundled SoundFonts and everything you add or download - see <a href=\"soundfont.html\">SoundFonts &amp; FluidSynth</a>.",
+      "translation": "Die mitgelieferten SoundFonts und alles, was du hinzufügst oder herunterlädst - siehe <a href=\"soundfont.html\">SoundFonts &amp; FluidSynth</a>.",
+      "context": "td"
+    },
+    {
+      "source": "The program log, rotated in the background - see <a href=\"logging.html\">Logging</a>. If the folder cannot be written to (for example a read-only installation directory), the log falls back to your local application data folder.",
+      "translation": "Das Programmlog, das im Hintergrund rotiert - siehe <a href=\"logging.html\">Logging</a>. Kann in den Ordner nicht geschrieben werden (zum Beispiel bei einem schreibgeschützten Installationsverzeichnis), weicht das Log auf deinen lokalen Anwendungsdatenordner aus.",
+      "context": "td"
+    },
+    {
+      "source": "The AI request log written by <a href=\"midipilot.html\">MidiPilot</a>.",
+      "translation": "Das KI-Anfragelog, das <a href=\"midipilot.html\">MidiPilot</a> schreibt.",
+      "context": "td"
+    },
+    {
+      "source": "Your customized system prompts.",
+      "translation": "Deine angepassten Systemprompts.",
+      "context": "td"
+    },
+    {
+      "source": "<b>Settings</b> - providers, themes, keybindings, window layout and every checkbox in the Settings dialog - are stored in the system's own settings store (on Windows: the registry), or, in <a href=\"#portable\">Portable Mode</a>, in <code>config/MidiEditor/NONE.ini</code> next to the executable.",
+      "translation": "Die <b>Einstellungen</b> - Anbieter, Designs, Tastenkürzel, Fensterlayout und jedes Kontrollkästchen im Einstellungsdialog - liegen im eigenen Einstellungsspeicher des Systems (unter Windows: der Registrierung) oder im <a href=\"#portable\">Portable-Modus</a> in <code>config/MidiEditor/NONE.ini</code> neben der ausführbaren Datei.",
+      "context": "p",
+      "hints": {
+        "Settings": [
+          "Einstellungen"
+        ]
+      }
+    },
+    {
+      "source": "Support for older Midi Devices",
+      "translation": "Unterstützung für ältere MIDI-Geräte",
+      "context": "h2"
+    },
+    {
+      "source": "Some old Midi devices may not support the full Midi instruction set. Hence, these devices may not stop the currently played notes when you click the stop button. MidiEditor provides a solution for this, which can be activated in the &quot;Additional Midi Settings&quot; card in the settings dialog. In order to activate it, check the checkbox &quot;Manually stop notes&quot;. This should not be used when your Midi device does stop the playback whenever requested.",
+      "translation": "Manche alte MIDI-Geräte unterstützen nicht den vollen MIDI-Befehlssatz. Diese Geräte beenden deshalb unter Umständen die gerade gespielten Noten nicht, wenn du auf die Stopp-Schaltfläche klickst. MidiEditor bietet dafür eine Lösung, die du auf der Seite „Weitere MIDI-Einstellungen“ im Einstellungsdialog aktivieren kannst. Setze dazu den Haken bei „Noten manuell stoppen“. Das solltest du nicht tun, wenn dein MIDI-Gerät die Wiedergabe auf Anforderung beendet.",
+      "context": "p"
+    }
+  ]
+}

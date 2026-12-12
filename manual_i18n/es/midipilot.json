@@ -1,0 +1,792 @@
+{
+  "language": "es",
+  "page": "midipilot.html",
+  "segments": [
+    {
+      "source": "MidiPilot - AI Copilot | MidiEditor AI Manual",
+      "translation": "MidiPilot - Copiloto de IA | Manual de MidiEditor AI",
+      "context": "title"
+    },
+    {
+      "source": "MidiPilot is the AI copilot built into MidiEditor AI: what it does, how to set it up, the chat panel, and how its two answer modes compare.",
+      "translation": "MidiPilot es el copiloto de IA integrado en MidiEditor AI: qué hace, cómo configurarlo, el panel de chat y cómo se comparan sus dos modos de respuesta.",
+      "context": "meta:description"
+    },
+    {
+      "source": "MidiPilot - Your AI Copilot",
+      "translation": "MidiPilot - Tu copiloto de IA",
+      "context": "h1"
+    },
+    {
+      "source": "MidiPilot is the AI brain embedded directly in MidiEditor AI. Open the sidebar panel, type what you want in plain English, and watch it compose, edit, transform, and analyze your MIDI data automatically.",
+      "translation": "MidiPilot es el cerebro de IA integrado directamente en MidiEditor AI. Abre el panel lateral, escribe lo que quieres en lenguaje natural y observa cómo compone, edita, transforma y analiza tus datos MIDI de forma automática.",
+      "context": "p"
+    },
+    {
+      "source": "MidiPilot Agent mode streaming live with GPT-5.5",
+      "translation": "MidiPilot en modo agente con streaming en directo con GPT-5.5",
+      "context": "attr:aria-label video"
+    },
+    {
+      "source": "MidiPilot Agent mode composing a full arrangement from a single prompt - live streaming with GPT-5.5 (Responses API)",
+      "translation": "MidiPilot en modo agente componiendo un arreglo completo a partir de un solo prompt - streaming en directo con GPT-5.5 (API Responses)",
+      "context": "div"
+    },
+    {
+      "source": "Key Features",
+      "translation": "Funciones principales",
+      "context": "h2"
+    },
+    {
+      "source": "&#x1F3AF; Agent Mode",
+      "translation": "&#x1F3AF; Modo agente",
+      "context": "h4"
+    },
+    {
+      "source": "Multi-step agentic loop - the AI calls tools iteratively, inspecting results between steps to build complex compositions from a single prompt.",
+      "translation": "Bucle agéntico de varios pasos: la IA llama a herramientas de forma iterativa e inspecciona los resultados entre paso y paso para construir composiciones complejas a partir de un solo prompt.",
+      "context": "p"
+    },
+    {
+      "source": "Learn more &rarr;",
+      "translation": "Más información &rarr;",
+      "context": "a>span"
+    },
+    {
+      "source": "&#x1F4AC; Simple Mode",
+      "translation": "&#x1F4AC; Modo simple",
+      "context": "h4"
+    },
+    {
+      "source": "Single request/response for quick edits, small transformations, and focused tasks without the overhead of multi-step planning.",
+      "translation": "Una sola solicitud y una sola respuesta para ediciones rápidas, pequeñas transformaciones y tareas concretas, sin la carga de la planificación en varios pasos.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F3AE; FFXIV Bard Mode",
+      "translation": "&#x1F3AE; Modo bardo de FFXIV",
+      "context": "h4"
+    },
+    {
+      "source": "Enforces Final Fantasy XIV Performance constraints - 8 tracks, monophonic, C3-C6 range, tonal drum conversion for MidiBard2 octets.",
+      "translation": "Impone las restricciones de la Interpretación de Final Fantasy XIV: 8 pistas, monofónicas, rango C3-C6 y conversión tonal de la batería para octetos de MidiBard2.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F50C; Multi-Provider",
+      "translation": "&#x1F50C; Varios proveedores",
+      "context": "h4"
+    },
+    {
+      "source": "OpenAI, OpenRouter, Google Gemini, Anthropic Claude, Hugging Face, a local Ollama server, or any OpenAI-compatible endpoint. Bring your own API key - or none at all for local models.",
+      "translation": "OpenAI, OpenRouter, Google Gemini, Anthropic Claude, Hugging Face, un servidor Ollama local o cualquier punto de conexión compatible con OpenAI. Usa tu propia clave de API, o ninguna en absoluto con modelos locales.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F9E0; Reasoning Support",
+      "translation": "&#x1F9E0; Compatibilidad con el razonamiento",
+      "context": "h4"
+    },
+    {
+      "source": "Toggle thinking/reasoning for o-series, GPT-5.x, GPT-6 and Claude models. Configurable effort from None to Max.",
+      "translation": "Activa o desactiva el razonamiento en los modelos de la serie o, GPT-5.x, GPT-6 y Claude. Esfuerzo configurable desde Ninguno hasta Máximo.",
+      "context": "p"
+    },
+    {
+      "source": "&#x270F;&#xFE0F; Custom System Prompts",
+      "translation": "&#x270F;&#xFE0F; Prompts del sistema personalizados",
+      "context": "h4"
+    },
+    {
+      "source": "Edit AI behavior per mode via the built-in editor. Export/import as JSON - no recompiling needed.",
+      "translation": "Edita el comportamiento de la IA por modo con el editor integrado. Exporta e importa como JSON, sin recompilar.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F4CE; Attachments",
+      "translation": "&#x1F4CE; Adjuntos",
+      "context": "h4"
+    },
+    {
+      "source": "Send pictures, PDFs and text files with a message - for example sheet music for the AI to write into the editor. Drop, paste or pick them with the paperclip.",
+      "translation": "Envía imágenes, PDF y archivos de texto con un mensaje, por ejemplo partituras para que la IA las escriba en el editor. Suéltalos, pégalos o elígelos con el clip.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F4DC; Conversation History",
+      "translation": "&#x1F4DC; Historial de conversaciones",
+      "context": "h4"
+    },
+    {
+      "source": "Conversations auto-saved as JSON. Browse, search, and resume past sessions from the history menu.",
+      "translation": "Las conversaciones se guardan automáticamente como JSON. Explora, busca y retoma sesiones anteriores desde el menú del historial.",
+      "context": "p"
+    },
+    {
+      "source": "&#x26A1; Response Streaming",
+      "translation": "&#x26A1; Streaming de respuestas",
+      "context": "h4"
+    },
+    {
+      "source": "Simple and Agent mode stream live via SSE, including reasoning summaries, assistant text, and tool-call progress where providers support it.",
+      "translation": "El modo simple y el modo agente transmiten en directo mediante SSE, incluidos los resúmenes de razonamiento, el texto del asistente y el progreso de las llamadas a herramientas cuando el proveedor lo permite.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F504; Model Management",
+      "translation": "&#x1F504; Gestión de modelos",
+      "context": "h4"
+    },
+    {
+      "source": "Refresh provider model lists, filter non-chat models, pin favourites, and retry temporarily blocked streaming models without restarting.",
+      "translation": "Actualiza las listas de modelos de los proveedores, filtra los modelos que no son de chat, fija favoritos y reintenta modelos de streaming bloqueados temporalmente sin reiniciar.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F4BE; Per-File AI Presets",
+      "translation": "&#x1F4BE; Preajustes de IA por archivo",
+      "context": "h4"
+    },
+    {
+      "source": "Save model, provider, mode, and custom instructions per MIDI file. Auto-loaded when you open the file.",
+      "translation": "Guarda el modelo, el proveedor, el modo y las instrucciones personalizadas por archivo MIDI. Se cargan automáticamente al abrir el archivo.",
+      "context": "p"
+    },
+    {
+      "source": "Open <b>Settings</b> (gear icon or Edit &rarr; Settings) and click the <b>MidiPilot AI</b> tab",
+      "translation": "Abre <b>Configuración</b> (icono de engranaje o Editar &rarr; Configuración) y haz clic en la pestaña <b>MidiPilot AI</b>",
+      "context": "li",
+      "hints": {
+        "Settings": [
+          "Configuración"
+        ],
+        "MidiPilot AI": [
+          "MidiPilot AI"
+        ]
+      }
+    },
+    {
+      "source": "Select your <b>Provider</b> (Google Gemini is a great free option)",
+      "translation": "Selecciona tu <b>Proveedor</b> (Google Gemini es una buena opción gratuita)",
+      "context": "li"
+    },
+    {
+      "source": "Enter your <b>API Key</b> (get one from <a href=\"https://platform.openai.com/settings/organization/api-keys\" target=\"_blank\" rel=\"noopener noreferrer\">OpenAI</a>, <a href=\"https://openrouter.ai/settings/keys\" target=\"_blank\" rel=\"noopener noreferrer\">OpenRouter</a>, <a href=\"https://aistudio.google.com/app/apikey\" target=\"_blank\" rel=\"noopener noreferrer\">Google Gemini</a>, the <a href=\"https://platform.claude.com/settings/keys\" target=\"_blank\" rel=\"noopener noreferrer\">Claude Console</a>, or <a href=\"https://huggingface.co/settings/tokens\" target=\"_blank\" rel=\"noopener noreferrer\">Hugging Face</a>)",
+      "translation": "Introduce tu <b>clave de API</b> (consíguela en <a href=\"https://platform.openai.com/settings/organization/api-keys\" target=\"_blank\" rel=\"noopener noreferrer\">OpenAI</a>, <a href=\"https://openrouter.ai/settings/keys\" target=\"_blank\" rel=\"noopener noreferrer\">OpenRouter</a>, <a href=\"https://aistudio.google.com/app/apikey\" target=\"_blank\" rel=\"noopener noreferrer\">Google Gemini</a>, la <a href=\"https://platform.claude.com/settings/keys\" target=\"_blank\" rel=\"noopener noreferrer\">Claude Console</a> o <a href=\"https://huggingface.co/settings/tokens\" target=\"_blank\" rel=\"noopener noreferrer\">Hugging Face</a>)",
+      "context": "li"
+    },
+    {
+      "source": "Choose a <b>Model</b> (e.g., gemini-2.5-flash)",
+      "translation": "Elige un <b>Modelo</b> (p. ej., gemini-2.5-flash)",
+      "context": "li",
+      "hints": {
+        "Model": [
+          "Modelo"
+        ]
+      }
+    },
+    {
+      "source": "Have a ChatGPT plan? Select <b>OpenAI</b>, set <b>Use:</b> to <b>ChatGPT plan</b> and click <b>Continue with ChatGPT</b> instead of entering a key - see <a href=\"midipilot-settings.html#chatgpt-plan\">ChatGPT plan</a>",
+      "translation": "¿Tienes una suscripción de ChatGPT? Selecciona <b>OpenAI</b>, pon <b>Usar:</b> en <b>Suscripción de ChatGPT</b> y haz clic en <b>Continuar con ChatGPT</b> en lugar de introducir una clave - consulta <a href=\"midipilot-settings.html#chatgpt-plan\">Suscripción de ChatGPT</a>",
+      "context": "li",
+      "hints": {
+        "OpenAI": [
+          "OpenAI"
+        ],
+        "Use:": [
+          "Usar:"
+        ],
+        "ChatGPT plan": [
+          "Suscripción de ChatGPT"
+        ],
+        "Continue with ChatGPT": [
+          "Continuar con ChatGPT"
+        ]
+      }
+    },
+    {
+      "source": "Click <b>Test Connection</b> to verify everything works",
+      "translation": "Haz clic en <b>Probar conexión</b> para comprobar que todo funciona",
+      "context": "li",
+      "hints": {
+        "Test Connection": [
+          "Probar conexión"
+        ]
+      }
+    },
+    {
+      "source": "Close settings and open the <b>MidiPilot</b> panel from the sidebar",
+      "translation": "Cierra la configuración y abre el panel <b>MidiPilot</b> desde la barra lateral",
+      "context": "li",
+      "hints": {
+        "MidiPilot": [
+          "MidiPilot"
+        ]
+      }
+    },
+    {
+      "source": "Type a prompt and press Enter:",
+      "translation": "Escribe un prompt y pulsa Intro:",
+      "context": "li"
+    },
+    {
+      "source": "\"Create an 8-bar jazz waltz in Bb major with piano, bass, and drums\"",
+      "translation": "“Crea un vals de jazz de 8 compases en Si bemol mayor con piano, bajo y batería”",
+      "context": "blockquote>i"
+    },
+    {
+      "source": "The AI will compose the requested music directly into the editor using its built-in tools. In Agent mode, it works iteratively - creating tracks, setting tempo, inserting notes, and validating the result step by step.",
+      "translation": "La IA compondrá la música pedida directamente en el editor con sus herramientas integradas. En el modo agente trabaja de forma iterativa: crea pistas, fija el tempo, inserta notas y valida el resultado paso a paso.",
+      "context": "p"
+    },
+    {
+      "source": "See <a href=\"prompt-examples.html\">Prompt Examples</a> for more real-world prompts and a full demo.",
+      "translation": "Consulta los <a href=\"prompt-examples.html\">Ejemplos de prompts</a> para ver más prompts reales y una demostración completa.",
+      "context": "p"
+    },
+    {
+      "source": "Chat Panel",
+      "translation": "Panel de chat",
+      "context": "h2"
+    },
+    {
+      "source": "The MidiPilot panel features a clean chat interface with context-aware track info, mode selection (Agent / Simple), and model switching - all accessible without leaving the editor. Assistant bubbles and the live reasoning stream render <b>Markdown</b> (bold, italic, lists, fenced code, links); user and system bubbles stay plain text.",
+      "translation": "El panel de MidiPilot ofrece una interfaz de chat limpia con información de las pistas según el contexto, selección de modo (agente / simple) y cambio de modelo, todo sin salir del editor. Las burbujas del asistente y el flujo de razonamiento en directo muestran <b>Markdown</b> (negrita, cursiva, listas, código delimitado, enlaces); las burbujas del usuario y del sistema siguen siendo texto plano.",
+      "context": "p"
+    },
+    {
+      "source": "MidiPilot chat panel in Simple mode",
+      "translation": "Panel de chat de MidiPilot en modo simple",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "MidiPilot chat panel in Agent mode",
+      "translation": "Panel de chat de MidiPilot en modo agente",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Docked MidiPilot panel - Simple mode (left) and Agent mode (right)",
+      "translation": "Panel de MidiPilot acoplado: modo simple (izquierda) y modo agente (derecha)",
+      "context": "div"
+    },
+    {
+      "source": "The input bar at the bottom provides quick access to everything you need:",
+      "translation": "La barra de entrada de la parte inferior da acceso rápido a todo lo que necesitas:",
+      "context": "p"
+    },
+    {
+      "source": "MidiPilot input bar close-up",
+      "translation": "Primer plano de la barra de entrada de MidiPilot",
+      "context": "attr:aria-label video, attr:alt img"
+    },
+    {
+      "source": "Agent/Simple mode toggle &middot; FFXIV checkbox &middot; Model selector &middot; Reasoning level",
+      "translation": "Conmutador de modo agente/simple &middot; casilla FFXIV &middot; selector de modelo &middot; nivel de razonamiento",
+      "context": "div"
+    },
+    {
+      "source": "<b>Attach (&#x1F4CE;)</b> - Add pictures, PDFs, text files or other files to your message - see <a href=\"#attachments\">Attachments</a>",
+      "translation": "<b>Adjuntar (&#x1F4CE;)</b> - añade imágenes, PDF, archivos de texto u otros archivos a tu mensaje - consulta <a href=\"#attachments\">Adjuntos</a>",
+      "context": "li"
+    },
+    {
+      "source": "<b>Mode selector</b> - Switch between Agent (multi-step) and Simple (single response)",
+      "translation": "<b>Selector de modo</b> - cambia entre agente (varios pasos) y simple (una sola respuesta)",
+      "context": "li"
+    },
+    {
+      "source": "<b>Task</b> - Choose the instructions for a recurring job, so that a short request is enough - see <a href=\"midipilot-settings.html#tasks\">Tasks</a>",
+      "translation": "<b>Tarea</b> - elige las instrucciones de un trabajo recurrente para que baste con una petición breve - consulta <a href=\"midipilot-settings.html#tasks\">Tareas</a>",
+      "context": "li"
+    },
+    {
+      "source": "<b>New Chat</b> - Start a fresh conversation (previous one is auto-saved to history)",
+      "translation": "<b>Nuevo chat</b> - inicia una conversación nueva (la anterior se guarda automáticamente en el historial)",
+      "context": "li",
+      "hints": {
+        "New Chat": [
+          "Nuevo chat"
+        ]
+      }
+    },
+    {
+      "source": "<b>History</b> - Browse and resume past conversations",
+      "translation": "<b>Historial</b> - explora y retoma conversaciones anteriores",
+      "context": "li"
+    },
+    {
+      "source": "<b>FFXIV checkbox</b> - Enable FFXIV Bard Performance constraints",
+      "translation": "<b>Casilla FFXIV</b> - activa las restricciones de la Interpretación de bardo de FFXIV",
+      "context": "li"
+    },
+    {
+      "source": "<b>Provider dropdown</b> - Switch the provider, or a saved provider profile. With <b>OpenAI</b> selected, a second dropdown next to it switches between <b>ChatGPT plan</b> and <b>API key</b> for your next request (locked while a request runs) - see <a href=\"midipilot-settings.html#chatgpt-plan\">ChatGPT plan</a>",
+      "translation": "<b>Desplegable de proveedor</b> - cambia el proveedor o un perfil de proveedor guardado. Con <b>OpenAI</b> seleccionado, un segundo desplegable a su lado alterna entre <b>Suscripción de ChatGPT</b> y <b>Clave de API</b> para tu siguiente solicitud (bloqueado mientras se ejecuta una solicitud) - consulta <a href=\"midipilot-settings.html#chatgpt-plan\">Suscripción de ChatGPT</a>",
+      "context": "li",
+      "hints": {
+        "OpenAI": [
+          "OpenAI"
+        ],
+        "ChatGPT plan": [
+          "Suscripción de ChatGPT"
+        ],
+        "API key": [
+          "Clave de API"
+        ]
+      }
+    },
+    {
+      "source": "<b>Billing indicator</b> - Always shows how the next request is paid for: <b>Using ChatGPT plan</b> with a <b>Manage usage</b> link to ChatGPT's usage page, <b>Using API key</b>, or <b>Local endpoint</b>. When the plan's usage runs out, the chat offers <b>Manage usage</b> and - only if an OpenAI API key is stored - <b>Use API key instead</b>; MidiPilot never switches to your API key on its own",
+      "translation": "<b>Indicador de facturación</b> - muestra siempre cómo se paga la siguiente solicitud: <b>Usando la suscripción de ChatGPT</b> con un enlace <b>Gestionar el uso</b> a la página de uso de ChatGPT, <b>Usando la clave de API</b> o <b>Punto de conexión local</b>. Cuando se agota el uso de la suscripción, el chat ofrece <b>Gestionar el uso</b> y, solo si hay una clave de API de OpenAI guardada, <b>Usar la clave de API en su lugar</b>; MidiPilot nunca cambia a tu clave de API por su cuenta",
+      "context": "li",
+      "hints": {
+        "Manage usage": [
+          "Gestionar el uso"
+        ],
+        "Using API key": [
+          "Usando la clave de API"
+        ],
+        "Local endpoint": [
+          "Punto de conexión local"
+        ],
+        "Use API key instead": [
+          "Usar la clave de API en su lugar"
+        ]
+      }
+    },
+    {
+      "source": "<b>Model dropdown</b> - Switch models on the fly without opening settings",
+      "translation": "<b>Desplegable de modelo</b> - cambia de modelo al vuelo sin abrir la configuración",
+      "context": "li"
+    },
+    {
+      "source": "<b>Reasoning level</b> - Adjust thinking effort (when supported by the model)",
+      "translation": "<b>Nivel de razonamiento</b> - ajusta el esfuerzo de razonamiento (si el modelo lo admite)",
+      "context": "li"
+    },
+    {
+      "source": "<b>Token counter</b> - Shows session usage vs. context window size",
+      "translation": "<b>Contador de tokens</b> - muestra el uso de la sesión frente al tamaño de la ventana de contexto",
+      "context": "li"
+    },
+    {
+      "source": "<b>Send / Stop</b> - Send your prompt or cancel an in-progress Agent run",
+      "translation": "<b>Enviar / Detener</b> - envía tu prompt o cancela una ejecución del agente en curso",
+      "context": "li"
+    },
+    {
+      "source": "<b>Settings gear</b> - Opens <b>MidiPilot Settings&hellip;</b> (the Settings dialog, already on its <b>MidiPilot AI</b> page), <b>Prompt Profiles&hellip;</b>, and <b>Save AI preset for this file&hellip;</b>",
+      "translation": "<b>Engranaje de configuración</b> - abre <b>Configuración de MidiPilot&hellip;</b> (el diálogo de configuración, ya en su página <b>MidiPilot AI</b>), <b>Perfiles de prompt&hellip;</b> y <b>Guardar preajuste de IA para este archivo&hellip;</b>",
+      "context": "li",
+      "hints": {
+        "MidiPilot Settings": [
+          "Configuración de MidiPilot"
+        ],
+        "MidiPilot AI": [
+          "MidiPilot AI"
+        ],
+        "Prompt Profiles": [
+          "Perfiles de prompt"
+        ],
+        "Save AI preset for this file": [
+          "Guardar preajuste de IA para este archivo"
+        ]
+      }
+    },
+    {
+      "source": "<b>Status indicator</b> - Shows Ready, Thinking, or error states in real time",
+      "translation": "<b>Indicador de estado</b> - muestra en tiempo real Preparado, Pensando o los estados de error",
+      "context": "li"
+    },
+    {
+      "source": "Attachments",
+      "translation": "Adjuntos",
+      "context": "h2"
+    },
+    {
+      "source": "You can send files along with a message - for example a photo or a PDF of sheet music with &ldquo;write this melody into track 1&rdquo;, a screenshot of a score, or a text file with lyrics or ABC notation. Attachments work in Agent and Simple mode.",
+      "translation": "Puedes enviar archivos junto con un mensaje, por ejemplo una foto o un PDF de una partitura con &ldquo;escribe esta melodía en la pista 1&rdquo;, una captura de pantalla de una partitura o un archivo de texto con una letra o notación ABC. Los adjuntos funcionan en el modo agente y en el modo simple.",
+      "context": "p"
+    },
+    {
+      "source": "MidiPilot input bar with a picture and a PDF attached as chips above the message",
+      "translation": "Barra de entrada de MidiPilot con una imagen y un PDF adjuntos como chips sobre el mensaje",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "A picture and a PDF attached to the next message - each chip can be removed with its &#x2715;; the estimate on the right shows roughly how many tokens they add",
+      "translation": "Una imagen y un PDF adjuntos al siguiente mensaje: cada chip se puede quitar con su &#x2715;; la estimación de la derecha indica aproximadamente cuántos tokens añaden",
+      "context": "div"
+    },
+    {
+      "source": "<b>Adding files</b> - click the paperclip (&#x1F4CE;) in the input bar, drop files anywhere on the MidiPilot panel, or paste with <b>Ctrl+V</b>: a screenshot on the clipboard becomes a picture attachment, copied files are attached as files, and copied text is pasted as text.",
+      "translation": "<b>Añadir archivos</b> - haz clic en el clip (&#x1F4CE;) de la barra de entrada, suelta archivos en cualquier parte del panel de MidiPilot o pega con <b>Ctrl+V</b>: una captura de pantalla del portapapeles se convierte en una imagen adjunta, los archivos copiados se adjuntan como archivos y el texto copiado se pega como texto.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Chips</b> - every attached file appears as a chip above the input with a thumbnail or an icon and its name; the &#x2715; on a chip removes it. Next to the chips, an estimate shows roughly how many tokens the attachments add. The chips are sent with your next message, and the message bubble lists the file names.",
+      "translation": "<b>Chips</b> - cada archivo adjunto aparece como un chip sobre la entrada, con una miniatura o un icono y su nombre; la &#x2715; de un chip lo quita. Junto a los chips, una estimación indica aproximadamente cuántos tokens añaden los adjuntos. Los chips se envían con tu siguiente mensaje y la burbuja del mensaje enumera los nombres de los archivos.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Pictures</b> (PNG, JPEG, GIF, WebP) are sent as images; other picture formats such as BMP are converted to PNG first. <b>PDFs</b> and other files are sent as files. <b>Text files</b> (.txt, .md, .csv, .json, .xml, .musicxml, .abc, .mml, .lrc, .srt, .log) are put into the message as text, so every model can read them.",
+      "translation": "Las <b>imágenes</b> (PNG, JPEG, GIF, WebP) se envían como imágenes; otros formatos de imagen, como BMP, se convierten antes a PNG. Los <b>PDF</b> y otros archivos se envían como archivos. Los <b>archivos de texto</b> (.txt, .md, .csv, .json, .xml, .musicxml, .abc, .mml, .lrc, .srt, .log) se incluyen en el mensaje como texto, de modo que cualquier modelo puede leerlos.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Which model</b> - most current models read pictures and PDFs. Whether a file can be read is decided by the model you picked; when it cannot, the provider's answer appears in the chat. The pictures and files of a message the provider refused are then taken out of the conversation, so your next message goes through; attach them again for a model that reads them.",
+      "translation": "<b>Qué modelo</b> - la mayoría de los modelos actuales leen imágenes y PDF. Que un archivo se pueda leer lo decide el modelo que elegiste; cuando no se puede, la respuesta del proveedor aparece en el chat. Las imágenes y los archivos de un mensaje que el proveedor rechazó se quitan entonces de la conversación, de modo que tu siguiente mensaje pasa; vuelve a adjuntarlos para un modelo que los lea.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Limits</b> - up to 10&nbsp;MB per file, 14&nbsp;MB and 10 files per message, and 512&nbsp;KB for a text file.",
+      "translation": "<b>Límites</b> - hasta 10&nbsp;MB por archivo, 14&nbsp;MB y 10 archivos por mensaje, y 512&nbsp;KB para un archivo de texto.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Cost</b> - a conversation is sent in full with every request, attachments included. In Agent mode that means once per step, so a large PDF in an early message counts again at every step; the token counter shows what the provider reported.",
+      "translation": "<b>Coste</b> - una conversación se envía completa con cada solicitud, adjuntos incluidos. En el modo agente eso significa una vez por paso, así que un PDF grande de un mensaje anterior cuenta de nuevo en cada paso; el contador de tokens muestra lo que informó el proveedor.",
+      "context": "li"
+    },
+    {
+      "source": "<b>History</b> - attachments are saved with the conversation, in a folder of their own next to it, so a conversation you reopen from the history still has them for follow-up questions. Deleting a conversation deletes its attachments too.",
+      "translation": "<b>Historial</b> - los adjuntos se guardan con la conversación, en una carpeta propia junto a ella, de modo que una conversación que reabres desde el historial sigue teniéndolos para preguntas posteriores. Al eliminar una conversación se eliminan también sus adjuntos.",
+      "context": "li"
+    },
+    {
+      "source": "Mode Comparison",
+      "translation": "Comparación de modos",
+      "context": "h2"
+    },
+    {
+      "source": "Simple Mode",
+      "translation": "Modo simple",
+      "context": "th, li>a"
+    },
+    {
+      "source": "Agent Mode",
+      "translation": "Modo agente",
+      "context": "th, li>a"
+    },
+    {
+      "source": "Creator Mode",
+      "translation": "Modo creador",
+      "context": "th"
+    },
+    {
+      "source": "Who writes the notes",
+      "translation": "Quién escribe las notas",
+      "context": "td>b"
+    },
+    {
+      "source": "The language model",
+      "translation": "El modelo de lenguaje",
+      "context": "td"
+    },
+    {
+      "source": "A MIDI-generation model; the language model steers it",
+      "translation": "Un modelo de generación MIDI; el modelo de lenguaje lo dirige",
+      "context": "td"
+    },
+    {
+      "source": "API Calls",
+      "translation": "Llamadas a la API",
+      "context": "td>b"
+    },
+    {
+      "source": "1 (one-shot)",
+      "translation": "1 (de un solo paso)",
+      "context": "td"
+    },
+    {
+      "source": "Multiple (iterative loop)",
+      "translation": "Varias (bucle iterativo)",
+      "context": "td"
+    },
+    {
+      "source": "Few: understand, write, report",
+      "translation": "Pocas: entender, escribir, informar",
+      "context": "td"
+    },
+    {
+      "source": "Tool Access",
+      "translation": "Acceso a herramientas",
+      "context": "td>b"
+    },
+    {
+      "source": "34 tools (40 with FFXIV)",
+      "translation": "34 herramientas (40 con FFXIV)",
+      "context": "td"
+    },
+    {
+      "source": "Reading the editor, and writing bars through the MIDI model",
+      "translation": "Leer el editor y escribir compases mediante el modelo MIDI",
+      "context": "td"
+    },
+    {
+      "source": "Self-Correction",
+      "translation": "Autocorrección",
+      "context": "td>b"
+    },
+    {
+      "source": "No",
+      "translation": "No",
+      "context": "td"
+    },
+    {
+      "source": "Yes - can inspect and fix",
+      "translation": "Sí - puede inspeccionar y corregir",
+      "context": "td"
+    },
+    {
+      "source": "You pick among the variants",
+      "translation": "Tú eliges entre las variantes",
+      "context": "td"
+    },
+    {
+      "source": "Token Limit Risk",
+      "translation": "Riesgo de límite de tokens",
+      "context": "td>b"
+    },
+    {
+      "source": "High for complex tasks",
+      "translation": "Alto en tareas complejas",
+      "context": "td"
+    },
+    {
+      "source": "Low - work is split",
+      "translation": "Bajo - el trabajo se divide",
+      "context": "td"
+    },
+    {
+      "source": "Low - the language model writes no notes",
+      "translation": "Bajo - el modelo de lenguaje no escribe notas",
+      "context": "td"
+    },
+    {
+      "source": "Truncation Handling",
+      "translation": "Gestión de truncamientos",
+      "context": "td>b"
+    },
+    {
+      "source": "Warns, suggests Agent mode",
+      "translation": "Avisa y sugiere el modo agente",
+      "context": "td"
+    },
+    {
+      "source": "Per-step, can continue",
+      "translation": "Por paso, puede continuar",
+      "context": "td"
+    },
+    {
+      "source": "Speed",
+      "translation": "Velocidad",
+      "context": "td>b"
+    },
+    {
+      "source": "Fast (single round-trip)",
+      "translation": "Rápido (un solo viaje de ida y vuelta)",
+      "context": "td"
+    },
+    {
+      "source": "Slower (multiple round-trips)",
+      "translation": "Más lento (varios viajes de ida y vuelta)",
+      "context": "td"
+    },
+    {
+      "source": "As fast as the MIDI model, then your pick",
+      "translation": "Tan rápido como el modelo MIDI y luego tu elección",
+      "context": "td"
+    },
+    {
+      "source": "UI Feedback",
+      "translation": "Respuesta en la interfaz",
+      "context": "td>b"
+    },
+    {
+      "source": "Streaming text or action preview",
+      "translation": "Texto en streaming o vista previa de la acción",
+      "context": "td"
+    },
+    {
+      "source": "Live thoughts, assistant text, and Agent Steps panel",
+      "translation": "Pensamientos en directo, texto del asistente y panel de pasos del agente",
+      "context": "td"
+    },
+    {
+      "source": "The Pick a Variant window: every variant placed and playable",
+      "translation": "La ventana Elegir variante: cada variante colocada y reproducible",
+      "context": "td"
+    },
+    {
+      "source": "Per action",
+      "translation": "Por acción",
+      "context": "td"
+    },
+    {
+      "source": "Granular - one Ctrl+Z per tool call",
+      "translation": "Granular - un Ctrl+Z por llamada a herramienta",
+      "context": "td"
+    },
+    {
+      "source": "Two steps per kept variant",
+      "translation": "Dos pasos por variante conservada",
+      "context": "td"
+    },
+    {
+      "source": "Ideal For",
+      "translation": "Ideal para",
+      "context": "td>b"
+    },
+    {
+      "source": "Quick edits, small changes",
+      "translation": "Ediciones rápidas, cambios pequeños",
+      "context": "td"
+    },
+    {
+      "source": "Complex compositions, multi-track",
+      "translation": "Composiciones complejas, varias pistas",
+      "context": "td"
+    },
+    {
+      "source": "Continuing a piece, writing bars anew",
+      "translation": "Continuar una pieza, escribir compases de nuevo",
+      "context": "td"
+    },
+    {
+      "source": "See <a href=\"midipilot-modes.html#creator-mode\">Creator Mode</a> for how it works.",
+      "translation": "Consulta el <a href=\"midipilot-modes.html#creator-mode\">modo creador</a> para saber cómo funciona.",
+      "context": "p"
+    },
+    {
+      "source": "Where to go next",
+      "translation": "Adónde ir después",
+      "context": "h2"
+    },
+    {
+      "source": "The rest of MidiPilot is split across four pages. Each box names the page and lists the sections on it - the section links take you straight to the right spot.",
+      "translation": "El resto de MidiPilot se reparte en cuatro páginas. Cada recuadro nombra la página y enumera las secciones que contiene; los enlaces de sección te llevan directamente al lugar adecuado.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F4AC; Modes &amp; Conversations",
+      "translation": "&#x1F4AC; Modos y conversaciones",
+      "context": "div>a"
+    },
+    {
+      "source": "Simple mode and Agent mode in full, response streaming, the right-click entry that asks about a selection, the questions MidiPilot answers from the manual itself, and the conversation history.",
+      "translation": "El modo simple y el modo agente al completo, el streaming de respuestas, la entrada del clic derecho que pregunta sobre una selección, las preguntas que MidiPilot responde a partir del propio manual y el historial de conversaciones.",
+      "context": "p"
+    },
+    {
+      "source": "Response Streaming",
+      "translation": "Streaming de respuestas",
+      "context": "li>a"
+    },
+    {
+      "source": "Ask About a Selection",
+      "translation": "Preguntar sobre una selección",
+      "context": "li>a"
+    },
+    {
+      "source": "Questions About the Editor",
+      "translation": "Preguntas sobre el editor",
+      "context": "li>a"
+    },
+    {
+      "source": "Conversation History",
+      "translation": "Historial de conversaciones",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F3AE; MidiPilot in FFXIV Bard Mode",
+      "translation": "&#x1F3AE; MidiPilot en el modo bardo de FFXIV",
+      "context": "div>a"
+    },
+    {
+      "source": "What the FFXIV checkbox enforces, the six FFXIV tools, the arrangement guidance behind them, and the deterministic Fix X|V Channels tool that needs no AI call.",
+      "translation": "Qué impone la casilla FFXIV, las seis herramientas de FFXIV, la guía de arreglos que las acompaña y la herramienta determinista Corregir canales X|V, que no necesita ninguna llamada a la IA.",
+      "context": "p"
+    },
+    {
+      "source": "Arrangement Guidance",
+      "translation": "Guía de arreglos",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x2699;&#xFE0F; Settings &amp; Providers",
+      "translation": "&#x2699;&#xFE0F; Configuración y proveedores",
+      "context": "div>a"
+    },
+    {
+      "source": "Provider and model setup including local Ollama, prompt profiles and system prompts, per-file presets, auto-save, the token counter, and the API log.",
+      "translation": "Configuración de proveedores y modelos, incluido Ollama local, perfiles de prompt y prompts del sistema, preajustes por archivo, guardado automático, el contador de tokens y el registro de la API.",
+      "context": "p"
+    },
+    {
+      "source": "AI Settings",
+      "translation": "Configuración de IA",
+      "context": "li>a"
+    },
+    {
+      "source": "Model Refresh &amp; Favorites",
+      "translation": "Actualización de modelos y favoritos",
+      "context": "li>a"
+    },
+    {
+      "source": "Supported Providers",
+      "translation": "Proveedores compatibles",
+      "context": "li>a"
+    },
+    {
+      "source": "Local AI with Ollama",
+      "translation": "IA local con Ollama",
+      "context": "li>a"
+    },
+    {
+      "source": "Prompt Profiles",
+      "translation": "Perfiles de prompt",
+      "context": "li>a"
+    },
+    {
+      "source": "Tasks",
+      "translation": "Tareas",
+      "context": "li>a"
+    },
+    {
+      "source": "Custom System Prompts",
+      "translation": "Prompts del sistema personalizados",
+      "context": "li>a"
+    },
+    {
+      "source": "Per-File Presets",
+      "translation": "Preajustes por archivo",
+      "context": "li>a"
+    },
+    {
+      "source": "Auto-Save",
+      "translation": "Guardado automático",
+      "context": "li>a"
+    },
+    {
+      "source": "Token Tracking",
+      "translation": "Seguimiento de tokens",
+      "context": "li>a"
+    },
+    {
+      "source": "API Log",
+      "translation": "Registro de la API",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F527; AI Tools Reference",
+      "translation": "&#x1F527; Referencia de herramientas de IA",
+      "context": "div>a"
+    },
+    {
+      "source": "Every tool the model can call in Agent mode, with what each one does - plus the MCP server that offers the same set to external AI clients.",
+      "translation": "Todas las herramientas que el modelo puede llamar en el modo agente, con lo que hace cada una, más el servidor MCP que ofrece el mismo conjunto a clientes de IA externos.",
+      "context": "p"
+    }
+  ]
+}

@@ -1,0 +1,837 @@
+{
+  "language": "zh_CN",
+  "page": "transcribe.html",
+  "segments": [
+    {
+      "source": "Transcribe | MidiEditor AI Manual",
+      "translation": "",
+      "context": "title"
+    },
+    {
+      "source": "&#x1F3A7; Transcribe",
+      "translation": "",
+      "context": "h1"
+    },
+    {
+      "source": "<b>Transcribe</b> turns a recording into MIDI. A model listens to the audio file and writes down the notes it hears - one track per instrument, drums included - and the result opens as a new tab. It runs on this PC; the recording is not sent anywhere.",
+      "translation": "",
+      "context": "p",
+      "hints": {
+        "Transcribe": [
+          "转录"
+        ]
+      }
+    },
+    {
+      "source": "&#x1F4A1; <b>Find it in:</b> the tab <b>Transcribe</b> of the MidiPilot dock (menu <b>View &rarr; Transcribe</b> opens it), or menu <b>File &rarr; Transcribe Audio&hellip;</b>, which opens the tab and asks for the recording. An audio file dropped onto the editor window goes to the tab as well. It needs a transcription model, and a beat tracker for tempo and bars: <b>Models&hellip;</b> on the tab downloads both - see <a href=\"native-models.html\">Models on This PC</a>.",
+      "translation": "",
+      "context": "p",
+      "hints": {
+        "Transcribe": [
+          "转录"
+        ],
+        "View": [
+          "视图"
+        ],
+        "File": [
+          "文件"
+        ],
+        "Transcribe Audio": [
+          "转录音频"
+        ],
+        "Models": [
+          "模型"
+        ]
+      }
+    },
+    {
+      "source": "The Transcribe tab with a recording chosen, tempo and bars detected, three readings, and the summary of the finished transcription: 428 notes on three tracks",
+      "translation": "",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "A finished transcription: the summary names the instruments, the tempo and meter that were found, and how far the three readings agreed.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "The shortest way to a first result:",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Open the tab. With no transcription model installed it offers to set everything up: <b>Download</b> fetches the runtime, <b>MuScriptor medium</b> and <b>Beat This! (beat tracker)</b> one after the other.",
+      "translation": "",
+      "context": "li",
+      "hints": {
+        "Download": [
+          "下载"
+        ]
+      }
+    },
+    {
+      "source": "Drop an audio file onto the <b>Recording</b> field, or choose one with <b>Browse&hellip;</b>.",
+      "translation": "",
+      "context": "li",
+      "hints": {
+        "Browse": [
+          "浏览"
+        ]
+      }
+    },
+    {
+      "source": "Click <b>Transcribe</b>. The progress line shows how far the model is; the finished file opens as a new tab.",
+      "translation": "",
+      "context": "li",
+      "hints": {
+        "Transcribe": [
+          "转录"
+        ]
+      }
+    },
+    {
+      "source": "The first set-up",
+      "translation": "",
+      "context": "h3"
+    },
+    {
+      "source": "The first time the tab is opened without a transcription model, a window lists what a transcription needs and how large it is - the runtime the models run on, MuScriptor medium, and the beat tracker for tempo and bars, about 700 MB together. For an older PC, <b>Take the smaller model instead</b> swaps in MuScriptor small: a third of the size and clearly faster, a little less accurate (about 300 MB together). <b>Download</b> shows MuScriptor's conditions of use to accept, then fetches the three in turn in a small window with a progress bar and closes it when they are installed; the model is selected and the tab is ready. <b>Not now</b> leaves everything as it is.",
+      "translation": "",
+      "context": "p",
+      "hints": {
+        "Download": [
+          "下载"
+        ],
+        "Not now": [
+          "暂不"
+        ]
+      }
+    },
+    {
+      "source": "The Set up Transcribe window: the runtime, MuScriptor medium and Beat This! with their sizes, about 698 MB together, a More information link, the check box Take the smaller model instead, and the buttons Download and Not now",
+      "translation": "",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "The offer on the first look at the tab: what is downloaded, how large it is, and the smaller model for an older PC.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "The Setting up Transcribe window: the runtime ticked off, MuScriptor medium being downloaded with a progress bar at 88 of 605 MB, Beat This! still to come, and the buttons All models and Cancel",
+      "translation": "",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "The set-up at work: the runtime is installed, the model is on its way, the beat tracker follows.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "The offer comes once. Later, <b>Set it up for me</b> in the line under the empty model list starts the same set-up, and <b>Models&hellip;</b> opens the <a href=\"native-models.html\">model manager</a> to download, add or remove any model yourself - the other MuScriptor, for example. <b>All models&hellip;</b> in the set-up window opens the manager as well, while the downloads go on.",
+      "translation": "",
+      "context": "p",
+      "hints": {
+        "Models": [
+          "模型"
+        ],
+        "All models": [
+          "所有模型"
+        ]
+      }
+    },
+    {
+      "source": "The recording and the model",
+      "translation": "",
+      "context": "h2"
+    },
+    {
+      "source": "<b>Recording</b> takes an audio file of up to 60 minutes. It reads the formats this installation has audio decoders for - wav, mp3, flac, m4a and more: the tool tip of the field and the file dialog list them, and a dropped file in another format is answered with that list. A recording that says it is longer than the limit is turned down before it is read. <b>Model</b> lists the installed transcription models; a model that was just downloaded is selected. The line under it says whether the model runs on the graphics card or on the processor - the graphics card is several times faster; the choice is in <a href=\"midipilot-settings.html#midi-models\">Settings &gt; MIDI Models</a>.",
+      "translation": "",
+      "context": "p",
+      "hints": {
+        "Model": [
+          "模型"
+        ]
+      }
+    },
+    {
+      "source": "While a file is dragged over the tab, a card over it shows the file's name and what a drop does. A file that is not a recording, or a recording in a format this installation does not read, gets a red card with the formats it reads, and dropping it changes nothing.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "The Transcribe tab with a red drop card: Not a recording, a MIDI file, with the audio formats this installation reads",
+      "translation": "",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "A MIDI file dragged over the Transcribe tab: it is not a recording, and the card lists the formats the tab takes.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Tempo and bars",
+      "translation": "",
+      "context": "h2"
+    },
+    {
+      "source": "A recording has no bar lines. This group decides how the notes are laid onto a grid.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Detect tempo, bars and time signature",
+      "translation": "",
+      "context": "h3"
+    },
+    {
+      "source": "A beat tracker listens for the beats. The file gets the song's tempo, a time signature, and bar lines on the downbeats. So that the first downbeat falls on a bar line, the music starts a part of a bar later than in the recording - the summary says by how much.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "The bar lines follow the downbeats through the whole song. Where the downbeats move to another beat of the bar - a bar with an extra beat or a short bar in the music - that one bar is written with another length, with a time signature change for it, and the bar lines after it sit on the downbeats again. The summary names every such bar with its number and its time in the file.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Tempo changes: automatic",
+      "translation": "",
+      "context": "td>b",
+      "hints": {
+        "Tempo changes: automatic": [
+          "速度变化：自动"
+        ]
+      }
+    },
+    {
+      "source": "One tempo for a steady song, a tempo map for one that drifts",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Follow the performance",
+      "translation": "",
+      "context": "td>b",
+      "hints": {
+        "Follow the performance": [
+          "跟随演奏"
+        ]
+      }
+    },
+    {
+      "source": "Always a tempo map: the tempo follows the band as it speeds up and slows down",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "One tempo for the song",
+      "translation": "",
+      "context": "td>b",
+      "hints": {
+        "One tempo for the song": [
+          "整首歌曲使用单一速度"
+        ]
+      }
+    },
+    {
+      "source": "Always a single tempo",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Time signature",
+      "translation": "",
+      "context": "td>b"
+    },
+    {
+      "source": "<b>detect</b> reads it from where the downbeats fall. When the bars come out with the wrong length, set the number of quarter beats in a bar and transcribe again. A time signature set here also holds when no beat is found: the bars at the <b>Tempo</b> knob's tempo get that length.",
+      "translation": "",
+      "context": "td",
+      "hints": {
+        "Tempo": [
+          "速度"
+        ]
+      }
+    },
+    {
+      "source": "Beat",
+      "translation": "",
+      "context": "td>b"
+    },
+    {
+      "source": "<b>as tracked</b> takes the beats as the beat tracker counted them. <b>half as fast</b> takes every other tracked beat as the beat, for a song that was counted at twice its tempo; <b>twice as fast</b> puts a beat between every two, for a song that was counted at half its tempo. The notes stay where they are - the tempo, the beat lines and the bars change.",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Bar lines",
+      "translation": "",
+      "context": "td>b"
+    },
+    {
+      "source": "<b>on the downbeats</b> puts the bar lines where the beat tracker hears the downbeats. When every bar starts on the wrong beat, move the bar lines one to three beats later or earlier and transcribe again.",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "<b>Beat</b> and <b>Bar lines</b> correct what the beat tracker heard in one recording. They return to <b>as tracked</b> and <b>on the downbeats</b> when another recording is chosen.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "The recording's own time at one tempo",
+      "translation": "",
+      "context": "h3"
+    },
+    {
+      "source": "Nothing is moved: a note at second 12.34 of the recording sits at second 12.34 of the file, so the MIDI stays in sync with the audio. The <b>Tempo</b> knob only decides where the bar lines fall - with the song's real tempo the notes sit near the grid.",
+      "translation": "",
+      "context": "p",
+      "hints": {
+        "Tempo": [
+          "速度"
+        ]
+      }
+    },
+    {
+      "source": "Snap to grid",
+      "translation": "",
+      "context": "h3"
+    },
+    {
+      "source": "Moves note starts and ends towards the subdivision of the beat they sit on - eighths, sixteenths or triplets, measured from the notes. 100&nbsp;% moves them all the way, 50&nbsp;% halfway, <b>off</b> leaves the performance's timing as it was heard. Snapped notes are tidier to edit and to print as a score. The file notes that it was snapped, so a <a href=\"#check\">check against the recording</a> allows for the moved notes.",
+      "translation": "",
+      "context": "p",
+      "hints": {
+        "off": [
+          "关",
+          "关闭"
+        ]
+      }
+    },
+    {
+      "source": "Accuracy",
+      "translation": "",
+      "context": "h2"
+    },
+    {
+      "source": "The model reads the recording in pieces of five seconds. Where a piece is cut decides which notes it catches and which it misses. The <b>Accuracy</b> group lets the model read the recording several times with the cuts in other places, and combines what the readings heard.",
+      "translation": "",
+      "context": "p",
+      "hints": {
+        "Accuracy": [
+          "准确度"
+        ]
+      }
+    },
+    {
+      "source": "Readings",
+      "translation": "",
+      "context": "td>b",
+      "hints": {
+        "Readings": [
+          "读取次数"
+        ]
+      }
+    },
+    {
+      "source": "How often the model reads the recording, 1 to 4. Each reading takes the full time. The readings miss and add different notes, and a note that most of them have is far more often right.",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "First find the instruments",
+      "translation": "",
+      "context": "td>b",
+      "hints": {
+        "First find the instruments": [
+          "先识别乐器"
+        ]
+      }
+    },
+    {
+      "source": "With two readings or more and <b>Let the model decide</b>: the first reading finds out which instruments play, and the other readings are limited to those. This keeps notes from being spread over instruments that are not in the recording, and it finds far more of the drum hits.",
+      "translation": "",
+      "context": "td",
+      "hints": {
+        "Let the model decide": [
+          "让模型决定"
+        ]
+      }
+    },
+    {
+      "source": "Keep",
+      "translation": "",
+      "context": "td>b"
+    },
+    {
+      "source": "How many readings must have a note for it to stay. <b>automatic</b> keeps a note that two of three or four readings have, and every drum hit any reading heard. A lower number keeps more notes, a higher one keeps only the notes the readings agree on.",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Unsure notes quieter",
+      "translation": "",
+      "context": "td>b",
+      "hints": {
+        "Unsure notes quieter": [
+          "不确定的音符降低力度"
+        ]
+      }
+    },
+    {
+      "source": "A note that not every reading had gets a lower velocity. The unsure notes then show in the velocity lane and can be selected there.",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "&#x1F4A1; With several readings and <b>Unsure notes quieter</b>, the velocity of a note says how sure the transcription is: 100 means every reading heard it, lower values mean fewer did. It is not how loud the note was played.",
+      "translation": "",
+      "context": "p",
+      "hints": {
+        "Unsure notes quieter": [
+          "不确定的音符降低力度"
+        ]
+      }
+    },
+    {
+      "source": "After such a transcription the summary says how many notes are unsure, and <b>Select Unsure</b> next to <b>Transcribe</b> selects them in the transcription's tab. The same command is on the right-click menu of the transcription's notes: <b>Select Unsure Notes</b>. Listen to them, look at them in the velocity lane, or ask <a href=\"midipilot.html\">MidiPilot</a> about \"the selected notes\" - for example whether they fit the harmony.",
+      "translation": "",
+      "context": "p",
+      "hints": {
+        "Select Unsure": [
+          "选择不确定的音符"
+        ],
+        "Transcribe": [
+          "转录"
+        ],
+        "Select Unsure Notes": [
+          "选择不确定的音符"
+        ]
+      }
+    },
+    {
+      "source": "Instruments",
+      "translation": "",
+      "context": "h2"
+    },
+    {
+      "source": "<b>Let the model decide</b> - the model names the instruments itself.",
+      "translation": "",
+      "context": "li",
+      "hints": {
+        "Let the model decide": [
+          "让模型决定"
+        ]
+      }
+    },
+    {
+      "source": "<b>Only these</b> - a hard limit: check the instruments that really play, and nothing else can come out. When you know the line-up of the recording, this does in one reading what <b>First find the instruments</b> does with two.",
+      "translation": "",
+      "context": "li",
+      "hints": {
+        "First find the instruments": [
+          "先识别乐器"
+        ]
+      }
+    },
+    {
+      "source": "The model knows instrument groups such as acoustic piano, distorted electric guitar, electric bass, string ensemble, flutes, voice and drums. Each group that plays becomes one track.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "<b>Naming the instruments gives the best result.</b> When you know what plays in the recording, check those instruments under <b>Only these</b>: the transcription is usually clearly more accurate and keeps more instruments apart, each on its own track. <b>First find the instruments</b> only keeps what the first reading heard with at least 2 % of the notes - an instrument that plays quietly or rarely, or that it took for a neighbouring group, does not come back in the other readings. A good way to start: let the model decide once, click <b>Use Found Instruments</b> - it checks what the model found under <b>Only these</b> - then add the instruments that play but are missing and transcribe again. The model often hears wind and string melodies (bagpipe, flute, violin) as organ: when organ comes out with many notes, check the melody instruments that really play.",
+      "translation": "",
+      "context": "blockquote",
+      "hints": {
+        "First find the instruments": [
+          "先识别乐器"
+        ],
+        "Use Found Instruments": [
+          "使用已识别的乐器"
+        ]
+      }
+    },
+    {
+      "source": "The result",
+      "translation": "",
+      "context": "h2"
+    },
+    {
+      "source": "The transcription opens as a new tab that is not saved yet. The tab shows the name its file will get: the recording's name with the model it comes from, for example <i>Bardenschatz.muscriptor-medium.mid</i>, and <b>Save</b> suggests that name. The status area sums it up: the number of notes and tracks, how long it took and on which device, the tempo and time signature that were found, how far the music was moved for the bar lines, the bars that got another length, what the first reading found, and how many notes how many readings had. The numbers are those of the file: when snapping moves two notes of the same key onto the same step, they are one note, and the summary says how many were joined.",
+      "translation": "",
+      "context": "p",
+      "hints": {
+        "Save": [
+          "保存"
+        ]
+      }
+    },
+    {
+      "source": "MIDI has fifteen channels for instruments besides the drums. When the model hears more instruments than that, the ones with the fewest notes share one track, <b>Other instruments</b>, which plays them all with one sound; the summary names them.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "<b>Open Again</b> opens the last transcription as a new tab once more. <b>Cancel</b> stops a running transcription. When the graphics card runs out of memory, the transcription stops with a message that names the way out - close what else uses the card, or let the models run on the processor (<a href=\"midipilot-settings.html#midi-models\">Settings &gt; MIDI Models</a>). A transcription and a MIDI model running on this PC take turns - they share the processor or graphics card; a run on a Hugging Face Space goes on next to a transcription.",
+      "translation": "",
+      "context": "p",
+      "hints": {
+        "Open Again": [
+          "再次打开"
+        ],
+        "Cancel": [
+          "取消"
+        ]
+      }
+    },
+    {
+      "source": "Treat the result as a draft of the song: play it against the recording, remove tracks you do not need, join parts that were split over two instruments, and correct notes. The editing tools and <a href=\"midipilot.html\">MidiPilot</a> work on it like on any other document.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Example: a whole song, two ways",
+      "translation": "",
+      "context": "h2"
+    },
+    {
+      "source": "<i>How the Grog Got Deadly</i> by Happy Tunes is a folk-metal song of 4:44 with vocals and a choir, violin, viola, strings, accordion, overdriven, distorted and clean electric guitars, bass and drums. It was transcribed twice with <b>MuScriptor medium</b> on the graphics card, both times with <b>Detect tempo, bars and time signature</b> and three readings - once letting the model decide which instruments play, once with the instruments named. Both found 153 BPM in 4/4 with a tempo that follows the band. The clips show the Transcribe tab while it works (sped up) and the first bars of the result playing; the recordings below play the whole MIDI file with the General MIDI sounds of the GeneralUser GS SoundFont.",
+      "translation": "",
+      "context": "p",
+      "hints": {
+        "Detect tempo, bars and time signature": [
+          "检测速度、小节和拍号"
+        ]
+      }
+    },
+    {
+      "source": "&#x1F3A4; The original recording",
+      "translation": "",
+      "context": "div"
+    },
+    {
+      "source": "Download MP3",
+      "translation": "",
+      "context": "div>a"
+    },
+    {
+      "source": "The model decides",
+      "translation": "",
+      "context": "h3"
+    },
+    {
+      "source": "<b>Let the model decide</b> with <b>First find the instruments</b>: the first reading found the instruments, and the other two were limited to them. 7,900 notes on seven tracks in about five minutes: distorted electric guitar (3,178), drums (2,474), electric bass (760), voice (523), acoustic guitar (452), violin (362) and synth lead (151).",
+      "translation": "",
+      "context": "p",
+      "hints": {
+        "Let the model decide": [
+          "让模型决定"
+        ],
+        "First find the instruments": [
+          "先识别乐器"
+        ]
+      }
+    },
+    {
+      "source": "Transcribing a whole song, the model decides the instruments",
+      "translation": "",
+      "context": "attr:aria-label video"
+    },
+    {
+      "source": "Download the clip",
+      "translation": "",
+      "context": "video>a"
+    },
+    {
+      "source": "Three readings with the instruments found by the first one, then the result playing: seven tracks, the bar lines on the song&rsquo;s downbeats.",
+      "translation": "",
+      "context": "div"
+    },
+    {
+      "source": "The instruments named",
+      "translation": "",
+      "context": "h3"
+    },
+    {
+      "source": "<b>Only these</b> with voice (vocals and choir), violin, viola, string ensemble, organ (the accordion's group), tenor sax, distorted and clean electric guitar, electric bass and drums. 7,062 notes on eight tracks in about four and a half minutes: drums (2,774), distorted electric guitar (1,960), voice (788), electric bass (685), violin (515), viola (137), string ensemble (110) and tenor sax (93). Organ and clean electric guitar got no notes - the model did not hear them in the mix.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Transcribing a whole song with the instruments named",
+      "translation": "",
+      "context": "attr:aria-label video"
+    },
+    {
+      "source": "The same song limited to the instruments that play: viola, strings and sax get tracks of their own.",
+      "translation": "",
+      "context": "div"
+    },
+    {
+      "source": "Left alone, the model wrote parts it heard as instruments that do not play in the song - acoustic guitar and synth lead - and gave the violin fewer notes. Named, the instruments keep their own tracks: the viola, the strings and the sax appear, and the voice and violin get more of their notes. The free run has more notes in all, because some of them went to the wrong instruments. Naming what really plays is the strongest lever (see <a href=\"#instruments\">Instruments</a>); <b>Use Found Instruments</b> starts from what a free run heard.",
+      "translation": "",
+      "context": "p",
+      "hints": {
+        "Use Found Instruments": [
+          "使用已识别的乐器"
+        ]
+      }
+    },
+    {
+      "source": "Checking against the recording",
+      "translation": "",
+      "context": "h2"
+    },
+    {
+      "source": "<b>Check Against the Recording</b> compares a document with the recording it was made from and cleans it up on request. It works without an AI provider. Open it from:",
+      "translation": "",
+      "context": "p",
+      "hints": {
+        "Check Against the Recording": [
+          "与录音比对"
+        ]
+      }
+    },
+    {
+      "source": "the right-click menu of the transcription's notes: <b>Check Against the Recording&hellip;</b> with nothing selected checks the whole song, <b>Check Selection Against the Recording&hellip;</b> checks the measures of the selected notes - and their track, when they are all on one;",
+      "translation": "",
+      "context": "li",
+      "hints": {
+        "Check Against the Recording": [
+          "与录音比对"
+        ],
+        "Check Selection Against the Recording": [
+          "将选区与录音比对"
+        ]
+      }
+    },
+    {
+      "source": "<b>Check&hellip;</b> on the Transcribe tab, for the last transcription, or the document in front when its tab was closed.",
+      "translation": "",
+      "context": "li",
+      "hints": {
+        "Check": [
+          "检查"
+        ]
+      }
+    },
+    {
+      "source": "The right-click entries are offered on a transcription's tab, and on a transcription that was saved and opened again.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Recording",
+      "translation": "",
+      "context": "td>b"
+    },
+    {
+      "source": "The audio file to check against. Empty: the one transcribed or checked last.",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "How often the model reads the recording, 1 to 4, cut at other places each time. Readings of the same recording from this session are used again, so a check right after a transcription answers at once or only makes the readings that are still missing. Each new reading takes as long as a transcription.",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Scope",
+      "translation": "",
+      "context": "td>b"
+    },
+    {
+      "source": "Track",
+      "translation": "",
+      "context": "td>b",
+      "hints": {
+        "Track": [
+          "轨道"
+        ]
+      }
+    },
+    {
+      "source": "The measures and the track that are counted and cleaned up.",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Tolerance",
+      "translation": "",
+      "context": "td>b"
+    },
+    {
+      "source": "How far a note's start may be from where a reading heard it. A transcription snapped to the grid gets the extra room by itself.",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Any octave",
+      "translation": "",
+      "context": "td>b"
+    },
+    {
+      "source": "A note counts as heard in any octave - for arrangements that moved parts up or down.",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "The document is later by",
+      "translation": "",
+      "context": "td>b"
+    },
+    {
+      "source": "The shift between the document and the recording. Off: a transcription made here knows it from its file; for other files the shift that fits the notes best is used.",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Remove",
+      "translation": "",
+      "context": "td>b",
+      "hints": {
+        "Remove": [
+          "移除"
+        ]
+      }
+    },
+    {
+      "source": "Removes the notes in scope that fewer readings have than the number given (1 = the notes no reading has).",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Add",
+      "translation": "",
+      "context": "td>b",
+      "hints": {
+        "Add": [
+          "添加"
+        ]
+      }
+    },
+    {
+      "source": "Adds the missing notes in scope that at least this many readings heard, into the track that plays their instrument, quieter when not every reading had them.",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "<b>Check</b> shows the report: how many notes every reading or no reading has, the numbers per track, the measures that fit worst, the first notes no reading has and the missing notes most readings heard. With <b>Remove</b> or <b>Add</b> ticked the button reads <b>Check and Clean Up</b>, and the clean-up is one undo step. A note is never added where a note of the same pitch already starts; a held note of that pitch ends where the added one begins.",
+      "translation": "",
+      "context": "p",
+      "hints": {
+        "Check": [
+          "检查"
+        ],
+        "Remove": [
+          "移除"
+        ],
+        "Add": [
+          "添加"
+        ],
+        "Check and Clean Up": [
+          "检查并清理"
+        ]
+      }
+    },
+    {
+      "source": "The check leaves alone what it cannot judge:",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Readings of a transcription that was limited to some instruments (<b>Only these</b>, or the first reading's list) cannot write other instruments, drums included unless they were listed. Notes of those instruments are not counted as unheard and are never removed; the report says how many.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "A document most of whose notes are in no reading is not edited - it is not this recording's document, or it does not line up. Small documents are checked too.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "When the shift between a document without the transcription's markers and the recording is unclear - music that repeats every beat or bar fits nearly as well one beat off - nothing is edited. Give the shift with <b>The document is later by</b>.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "The window edits the document it was opened for, also when another tab is in front by the time a long listening ends. Closing it while it listens stops the listening. During a live collaboration session the check is not available.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Cleaning up with MidiPilot",
+      "translation": "",
+      "context": "h2"
+    },
+    {
+      "source": "With the generator tools switched on (the box <b>Let MidiPilot and MCP clients use the generator and the transcriber</b> in <a href=\"midipilot-settings.html#midi-models\">Settings &rarr; MIDI Models</a>), MidiPilot's Agent mode and MCP clients can transcribe a recording themselves and check a document against its recording.",
+      "translation": "",
+      "context": "p",
+      "hints": {
+        "Let MidiPilot and MCP clients use the generator and the transcriber": [
+          "允许 MidiPilot 和 MCP 客户端使用生成器与转录器"
+        ]
+      }
+    },
+    {
+      "source": "The check is the same as <a href=\"#check\">Check Against the Recording</a>: it lets the model read the recording several times and then says, for the open document, how many readings have each of its notes - and which notes several readings heard that the document does not have. On request it removes the notes no reading has and adds the ones the readings agree on, as one undo step. Ask for it in the chat, for example:",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "\"Transcribe C:\\music\\demo.mp3 with three readings.\"",
+      "translation": "",
+      "context": "li>i"
+    },
+    {
+      "source": "\"Compare this transcription with its recording and tell me which measures fit worst.\"",
+      "translation": "",
+      "context": "li>i"
+    },
+    {
+      "source": "\"Remove the notes that no reading has and add what at least two readings heard, then look at the unsure notes in the chorus yourself.\"",
+      "translation": "",
+      "context": "li>i"
+    },
+    {
+      "source": "See <a href=\"midipilot-tools.html#generator-tools\">Generator and transcription tools</a> for the tools behind this.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Rights and license",
+      "translation": "",
+      "context": "h2"
+    },
+    {
+      "source": "The transcription model is <b>MuScriptor</b> by Kyutai and Mirelo. Its weights are free for non-commercial use under the CC BY-NC 4.0 license, with conditions of use that the download asks you to accept. Transcribe only recordings you have the rights to. The beat tracker is <b>Beat This!</b> by the Institute of Computational Perception at JKU Linz (MIT license).",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "<a href=\"native-models.html\">Models on This PC</a> - downloading MuScriptor and the beat tracker, and running them on the graphics card.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "<a href=\"midicreator.html\">MidiCreator</a> - continuing or re-pitching what was transcribed.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "<a href=\"resource-monitor.html\">Monitor</a> - processor, memory and graphics card while a transcription runs.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "<a href=\"supported-files.html\">Supported Files</a> - the formats the editor opens and writes.",
+      "translation": "",
+      "context": "li"
+    }
+  ]
+}

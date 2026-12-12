@@ -1,0 +1,526 @@
+{
+  "language": "fr",
+  "page": "midipilot-tools.html",
+  "segments": [
+    {
+      "source": "MidiPilot AI Tools Reference | MidiEditor AI Manual",
+      "translation": "Référence des outils IA de MidiPilot | Manuel de MidiEditor AI",
+      "context": "title"
+    },
+    {
+      "source": "Every tool MidiPilot can call in Agent mode - inspecting tracks, writing events, tempo and FFXIV operations - plus the MCP server that exposes the same set to external AI clients.",
+      "translation": "Tous les outils que MidiPilot peut appeler en mode Agent - inspection des pistes, écriture d'événements, tempo et opérations FFXIV - ainsi que le serveur MCP qui expose le même ensemble aux clients d'IA externes.",
+      "context": "meta:description"
+    },
+    {
+      "source": "MidiPilot AI Tools Reference",
+      "translation": "Référence des outils IA de MidiPilot",
+      "context": "h1"
+    },
+    {
+      "source": "In Agent mode the model does its work through tools: it inspects the file, writes events, and checks the result by calling them one after another. This page lists every tool with what it does, and points at the MCP server that hands the same set to external AI clients.",
+      "translation": "En mode Agent, le modèle travaille à travers des outils&nbsp;: il inspecte le fichier, écrit des événements et vérifie le résultat en les appelant l'un après l'autre. Cette page liste chaque outil avec ce qu'il fait, et renvoie au serveur MCP qui remet le même ensemble aux clients d'IA externes.",
+      "context": "p"
+    },
+    {
+      "source": "In Agent mode, the AI has access to <b>40 tools</b> (33 core + <code>switch_document</code> + 6 FFXIV-specific) for inspecting and modifying MIDI files and for creating, cloning, opening, saving and closing documents. The 33 core tools are the same ones exposed over the <a href=\"mcp-server.html\">MCP server</a>; <code>switch_document</code> is the one tool each side defines for itself, because it behaves differently there (see its row below):",
+      "translation": "En mode Agent, l'IA a accès à <b>40 outils</b> (33 de base + <code>switch_document</code> + 6 propres à FFXIV) pour inspecter et modifier des fichiers MIDI, ainsi que pour créer, cloner, ouvrir, enregistrer et fermer des documents. Les 33 outils de base sont les mêmes que ceux exposés par le <a href=\"mcp-server.html\">serveur MCP</a>&nbsp;; <code>switch_document</code> est le seul outil que chaque côté définit pour lui-même, car il se comporte différemment de l'un à l'autre (voir sa ligne ci-dessous)&nbsp;:",
+      "context": "p"
+    },
+    {
+      "source": "The list that goes with a request is also what the AI may run: a call to a tool that is not in the current list - an FFXIV tool while FFXIV mode is off, a generator tool while its box is not ticked, a tool of another MidiPilot mode - is refused with an answer that says so, and the AI goes on with the tools it has.",
+      "translation": "La liste qui accompagne une requête est aussi ce que l'IA peut exécuter&nbsp;: l'appel d'un outil qui ne figure pas dans la liste actuelle - un outil FFXIV alors que le mode FFXIV est désactivé, un outil de génération alors que sa case n'est pas cochée, un outil d'un autre mode de MidiPilot - est refusé avec une réponse qui le dit, et l'IA poursuit avec les outils dont elle dispose.",
+      "context": "p"
+    },
+    {
+      "source": "Tool",
+      "translation": "Outil",
+      "context": "th"
+    },
+    {
+      "source": "Read file info, tracks, tempo, time signature, cursor position, and the selected-event count",
+      "translation": "Lire les informations du fichier, les pistes, le tempo, la signature rythmique, la position du curseur et le nombre d'événements sélectionnés",
+      "context": "td"
+    },
+    {
+      "source": "Get detailed info for a specific track: name, assigned channel, total event count, and how many of those are notes",
+      "translation": "Obtenir les informations détaillées d'une piste précise&nbsp;: nom, canal affecté, nombre total d'événements et part de notes parmi eux",
+      "context": "td"
+    },
+    {
+      "source": "Read the user's current selection as full events, each with a 0-based index (the index <code>delete_events_by_index</code> expects)",
+      "translation": "Lire la sélection actuelle de l'utilisateur sous forme d'événements complets, chacun avec un index à base 0 (l'index attendu par <code>delete_events_by_index</code>)",
+      "context": "td"
+    },
+    {
+      "source": "List every open document (tab) across both <a href=\"editor-groups.html\">editor groups</a>: index, title, file path, group, and active/modified flags - the index the other document tools expect",
+      "translation": "Lister tous les documents (onglets) ouverts dans les deux <a href=\"editor-groups.html\">groupes d'éditeurs</a>&nbsp;: index, titre, chemin du fichier, groupe et indicateurs actif/modifié - l'index attendu par les autres outils de document",
+      "context": "td"
+    },
+    {
+      "source": "Read a summary of another open tab without switching to it: duration, tracks with their names, note and event counts, channels in use, and the tempo and time-signature event counts",
+      "translation": "Lire un résumé d'un autre onglet ouvert sans y passer&nbsp;: durée, pistes avec leur nom, nombre de notes et d'événements, canaux utilisés, et nombre d'événements de tempo et de signature rythmique",
+      "context": "td"
+    },
+    {
+      "source": "Create a new MIDI track",
+      "translation": "Créer une nouvelle piste MIDI",
+      "context": "td"
+    },
+    {
+      "source": "Rename an existing track",
+      "translation": "Renommer une piste existante",
+      "context": "td"
+    },
+    {
+      "source": "Set the MIDI channel for a track",
+      "translation": "Définir le canal MIDI d'une piste",
+      "context": "td"
+    },
+    {
+      "source": "Delete a track and all its events (cannot remove the file's last track)",
+      "translation": "Supprimer une piste et tous ses événements (la dernière piste du fichier ne peut pas être supprimée)",
+      "context": "td"
+    },
+    {
+      "source": "Add new MIDI events (notes, control changes, etc.)",
+      "translation": "Ajouter de nouveaux événements MIDI (notes, Control Changes, etc.)",
+      "context": "td"
+    },
+    {
+      "source": "Modify existing events in a range",
+      "translation": "Modifier des événements existants dans une plage",
+      "context": "td"
+    },
+    {
+      "source": "Delete events in a tick range on a track - all of them, or only chosen kinds (notes, controllers, pitch bends, program changes), e.g. just the program change at tick 0 while its controllers stay",
+      "translation": "Supprimer des événements dans une plage de ticks d'une piste - tous, ou seulement certains types (notes, contrôleurs, pitch bends, changements de programme), p. ex. uniquement le changement de programme au tick 0 en laissant ses contrôleurs",
+      "context": "td"
+    },
+    {
+      "source": "Delete specific events from the current selection by 0-based index (e.g. every second selected note)",
+      "translation": "Supprimer des événements précis de la sélection actuelle par index à base 0 (p. ex. une note sélectionnée sur deux)",
+      "context": "td"
+    },
+    {
+      "source": "Read events in a tick range on a track, optionally only chosen kinds",
+      "translation": "Lire les événements d'une plage de ticks d'une piste, éventuellement seulement certains types",
+      "context": "td"
+    },
+    {
+      "source": "Move events between tracks",
+      "translation": "Déplacer des événements d'une piste à l'autre",
+      "context": "td"
+    },
+    {
+      "source": "Transpose notes by semitones - a track, a tick range, or the whole file - as one undo step, optionally folded octave-wise into the bard range C3-C6",
+      "translation": "Transposer des notes en demi-tons - une piste, une plage de ticks ou tout le fichier - en une seule étape d'annulation, avec repli éventuel par octaves dans l'étendue de barde C3-C6",
+      "context": "td"
+    },
+    {
+      "source": "Split a track's chords voice-wise onto new tracks (voice 1 = highest note) - the standard way to turn a chordal part into monophonic FFXIV performers",
+      "translation": "Répartir les accords d'une piste par voix sur de nouvelles pistes (voix 1 = note la plus aiguë) - la méthode standard pour transformer une partie en accords en interprètes FFXIV monophoniques",
+      "context": "td"
+    },
+    {
+      "source": "Copy notes to another track, optionally restricted to a tick range - e.g. double a melody onto a second performer, then transpose the copy",
+      "translation": "Copier des notes vers une autre piste, éventuellement limitées à une plage de ticks - p. ex. doubler une mélodie sur un second interprète, puis transposer la copie",
+      "context": "td"
+    },
+    {
+      "source": "Copy whole tracks from another open tab into the document being edited - appended as new tracks with their names preserved, the source untouched. Ticks are rescaled when the two files' resolutions differ; program changes come along only on the channels a track plays notes on; channel collisions and differing tempo maps are reported. Defaults to a dry run and requires the user's confirmation before the real pass; one undo step restores everything",
+      "translation": "Copier des pistes entières d'un autre onglet ouvert dans le document en cours de modification - ajoutées comme nouvelles pistes avec leur nom conservé, la source restant intacte. Les ticks sont remis à l'échelle quand les résolutions des deux fichiers diffèrent&nbsp;; les changements de programme ne viennent qu'avec les canaux sur lesquels une piste joue des notes&nbsp;; les collisions de canaux et les cartes de tempo différentes sont signalées. Par défaut une simulation, avec confirmation de l'utilisateur exigée avant l'exécution réelle&nbsp;; une seule étape d'annulation rétablit tout",
+      "context": "td"
+    },
+    {
+      "source": "Point the rest of the run at another open tab: from the next tool call on, every read and write acts on that document and its undo steps land there. The chat announces the switch, the visible tab stays put, and the agent switches only when you explicitly ask it to work on another tab",
+      "translation": "Orienter la suite de l'exécution vers un autre onglet ouvert&nbsp;: dès l'appel d'outil suivant, chaque lecture et écriture agit sur ce document et ses étapes d'annulation s'y placent. Le chat annonce le changement, l'onglet visible ne bouge pas, et l'agent ne change d'onglet que si vous lui demandez explicitement de travailler sur un autre onglet",
+      "context": "td"
+    },
+    {
+      "source": "Save the document being edited, without a dialog: into the file you opened when you say so, otherwise as a marked copy next to it - see <a href=\"#files\">Saving and opening documents</a>",
+      "translation": "Enregistrer le document en cours de modification, sans boîte de dialogue&nbsp;: dans le fichier que vous avez ouvert si vous le dites, sinon sous forme de copie marquée à côté de lui - voir <a href=\"#files\">Enregistrer et ouvrir des documents</a>",
+      "context": "td"
+    },
+    {
+      "source": "Save the document as a new marked file under another name - also how the AI \"renames\" a document; the previous file stays where it is",
+      "translation": "Enregistrer le document sous un nouveau fichier marqué, sous un autre nom - c'est aussi ainsi que l'IA &laquo;&nbsp;renomme&nbsp;&raquo; un document&nbsp;; le fichier précédent reste où il est",
+      "context": "td"
+    },
+    {
+      "source": "Create an empty, untitled document in a new tab, optionally with a chosen resolution (ticks per quarter note)",
+      "translation": "Créer un document vide et sans titre dans un nouvel onglet, éventuellement avec une résolution choisie (ticks par noire)",
+      "context": "td"
+    },
+    {
+      "source": "Duplicate the document being edited into a new tab, like the <b>Clone</b> button: an untitled copy with unsaved changes, titled like the original plus \"(copy)\". The original tab stays open and is not changed - the way to keep it untouched while the AI works on the copy, which it can save later with <code>save_document_as</code>",
+      "translation": "Dupliquer le document en cours de modification dans un nouvel onglet, comme le bouton <b>Cloner</b>&nbsp;: une copie sans titre avec des modifications non enregistrées, intitulée comme l'original plus &laquo;&nbsp;(copie)&nbsp;&raquo;. L'onglet d'origine reste ouvert et n'est pas modifié - c'est le moyen de le garder intact pendant que l'IA travaille sur la copie, qu'elle peut enregistrer ensuite avec <code>save_document_as</code>",
+      "context": "td",
+      "hints": {
+        "Clone": [
+          "Cloner"
+        ]
+      }
+    },
+    {
+      "source": "Open a MIDI file or an importable file (Guitar Pro, MusicXML, MuseScore, MML) in a new tab; a file that is already open is reported instead of opened twice",
+      "translation": "Ouvrir un fichier MIDI ou un fichier importable (Guitar Pro, MusicXML, MuseScore, MML) dans un nouvel onglet&nbsp;; un fichier déjà ouvert est signalé au lieu d'être ouvert deux fois",
+      "context": "td"
+    },
+    {
+      "source": "Close a tab that has no unsaved changes",
+      "translation": "Fermer un onglet sans modifications non enregistrées",
+      "context": "td"
+    },
+    {
+      "source": "Search the built-in manual - for questions about the editor itself (\"how do I split drums?\"), the AI looks the answer up instead of guessing",
+      "translation": "Rechercher dans le manuel intégré - pour les questions sur l'éditeur lui-même (&laquo;&nbsp;comment séparer la batterie ?&nbsp;&raquo;), l'IA cherche la réponse au lieu de deviner",
+      "context": "td"
+    },
+    {
+      "source": "Read one manual section's full text; the answer cites the page so you can click through",
+      "translation": "Lire le texte complet d'une section du manuel&nbsp;; la réponse cite la page pour que vous puissiez y accéder d'un clic",
+      "context": "td"
+    },
+    {
+      "source": "Change the tempo - in BPM (fractions allowed, e.g. 117.5) or exactly in microseconds per quarter note, the unit MIDI files store",
+      "translation": "Changer le tempo - en BPM (fractions admises, p. ex. 117,5) ou exactement en microsecondes par noire, l'unité que stockent les fichiers MIDI",
+      "context": "td"
+    },
+    {
+      "source": "Read the complete timing data with exact values: resolution, every tempo change (in microseconds per quarter note, with the BPM and the time in milliseconds), every time signature and key signature, and markers and text events with their ticks - what the AI needs to rebuild a tempo or meter map exactly in another document",
+      "translation": "Lire toutes les données de temps avec leurs valeurs exactes&nbsp;: résolution, chaque changement de tempo (en microsecondes par noire, avec le BPM et le temps en millisecondes), chaque signature rythmique et armure, ainsi que les marqueurs et événements texte avec leurs ticks - ce dont l'IA a besoin pour reconstruire exactement une carte de tempo ou de métrique dans un autre document",
+      "context": "td"
+    },
+    {
+      "source": "Change the time signature",
+      "translation": "Changer la signature rythmique",
+      "context": "td"
+    },
+    {
+      "source": "Re-tempo material while keeping its real-time duration - scales event ticks and updates the tempo map so e.g. a 90&nbsp;BPM vocal line fits a 180&nbsp;BPM project with the bars lining up again. Works on the whole file, chosen tracks or channels, or the current selection; defaults to a dry run and requires the user's confirmation before the real pass",
+      "translation": "Changer le tempo d'un matériau en conservant sa durée réelle - met à l'échelle les ticks des événements et met à jour la carte de tempo, de sorte qu'une ligne vocale à 90&nbsp;BPM s'adapte à un projet à 180&nbsp;BPM avec les mesures de nouveau alignées. Agit sur tout le fichier, sur des pistes ou canaux choisis, ou sur la sélection actuelle&nbsp;; par défaut une simulation, avec confirmation de l'utilisateur exigée avant l'exécution réelle",
+      "context": "td"
+    },
+    {
+      "source": "Reduce a dense DAW-exported tempo ramp to the events that carry the timing - you set how far the music may move in milliseconds (default 2&nbsp;ms) and every point of the piece stays inside that corridor. The corridor is a budget per open document, measured against the tempo map the file was opened with: running the tool again at the same tolerance therefore removes nothing more, and the millisecond figures it reports are always the total distance from the file as loaded. Defaults to a dry run that reports the before/after counts; one undo step restores the full map.",
+      "translation": "Réduire une rampe de tempo dense exportée d'une DAW aux événements qui portent le timing - vous fixez l'écart que la musique peut subir en millisecondes (2&nbsp;ms par défaut) et chaque point du morceau reste dans ce couloir. Le couloir est un budget par document ouvert, mesuré par rapport à la carte de tempo avec laquelle le fichier a été ouvert&nbsp;: relancer l'outil avec la même tolérance ne supprime donc rien de plus, et les chiffres en millisecondes qu'il indique sont toujours l'écart total par rapport au fichier tel qu'il a été chargé. Par défaut une simulation qui indique le nombre d'éléments avant/après&nbsp;; une seule étape d'annulation rétablit la carte complète.",
+      "context": "td"
+    },
+    {
+      "source": "Turn FFXIV Bard Performance mode on or off - the six FFXIV tools below appear and disappear with it, and <code>get_editor_state</code> reports the current state as <code>ffxivMode</code>",
+      "translation": "Activer ou désactiver le mode Performance de barde FFXIV - les six outils FFXIV ci-dessous apparaissent et disparaissent avec lui, et <code>get_editor_state</code> indique l'état actuel sous la forme <code>ffxivMode</code>",
+      "context": "td"
+    },
+    {
+      "source": "Auto-configure MidiBard2 channel mapping (FFXIV) and set every note's velocity to 127, as FFXIV plays no dynamics. Applies the same check as Fix X|V Channels and reports the reason instead of running when the file is not an FFXIV MIDI; chooses Rebuild or Preserve by the same rules as the Fix X|V Channels dialog and lists guitar notes on channels without a guitar program, which get no switch. Both modes remove controllers, pitch bend, aftertouch and SysEx, which FFXIV ignores. Like the dialog, the AI can choose the mode (Rebuild or Preserve) and the re-sync of non-guitar instruments",
+      "translation": "Configurer automatiquement l'affectation des canaux MidiBard2 (FFXIV) et régler la vélocité de chaque note à 127, car FFXIV ne joue aucune dynamique. Applique la même vérification que Corriger les canaux X|V et indique la raison au lieu de s'exécuter quand le fichier n'est pas un MIDI FFXIV&nbsp;; choisit Reconstruire ou Conserver selon les mêmes règles que la boîte de dialogue Corriger les canaux X|V, et liste les notes de guitare sur des canaux sans programme de guitare, qui n'obtiennent aucun changement. Les deux modes suppriment les contrôleurs, le pitch bend, l'aftertouch et les SysEx, que FFXIV ignore. Comme la boîte de dialogue, l'IA peut choisir le mode (Reconstruire ou Conserver) et la resynchronisation des instruments autres que la guitare",
+      "context": "td"
+    },
+    {
+      "source": "Convert GM drum kit to FFXIV-compatible tone-mapped notes",
+      "translation": "Convertir une batterie GM en notes FFXIV compatibles, associées à des tons",
+      "context": "td"
+    },
+    {
+      "source": "Check FFXIV Bard Performance rule compliance: every same-tick note collision and stacked duplicate with its tick, notes outside C3-C6, and track names matching no FFXIV instrument; events FFXIV ignores (controllers, pitch bend, aftertouch, SysEx) are counted separately; single checks can be chosen (chords, duplicates, range, track names) - the same engine as <b>Tools &rarr; Check FFXIV Playability</b>, see <a href=\"ffxiv-playability.html\">Check FFXIV Playability</a>",
+      "translation": "Vérifier le respect des règles de la performance de barde FFXIV&nbsp;: chaque collision de notes au même tick et chaque doublon superposé avec son tick, les notes hors de C3-C6 et les noms de piste qui ne correspondent à aucun instrument FFXIV&nbsp;; les événements que FFXIV ignore (contrôleurs, pitch bend, aftertouch, SysEx) sont comptés à part&nbsp;; des vérifications isolées peuvent être choisies (accords, doublons, étendue, noms de piste) - c'est le même moteur que <b>Outils &rarr; Vérifier la jouabilité FFXIV</b>, voir <a href=\"ffxiv-playability.html\">Vérifier la jouabilité FFXIV</a>",
+      "context": "td",
+      "hints": {
+        "Tools": [
+          "Outils"
+        ],
+        "Check FFXIV Playability": [
+          "Vérifier la jouabilité FFXIV"
+        ]
+      }
+    },
+    {
+      "source": "Delete the surplus notes of the collisions <code>validate_ffxiv</code> finds - the playability check's <b>Delete colliding notes</b>: a stacked duplicate keeps one copy (the louder, then the longer one), a chord keeps its highest note. Duplicates by default, chords only when asked; optionally one track or a tick range. One undo step",
+      "translation": "Supprimer les notes en surplus des collisions que trouve <code>validate_ffxiv</code> - le bouton <b>Supprimer les notes en collision</b> de la vérification de jouabilité&nbsp;: un doublon superposé garde une copie (la plus forte, puis la plus longue), un accord garde sa note la plus aiguë. Les doublons par défaut, les accords seulement sur demande&nbsp;; éventuellement une seule piste ou une plage de ticks. Une seule étape d'annulation",
+      "context": "td",
+      "hints": {
+        "Delete colliding notes": [
+          "Supprimer les notes en collision"
+        ]
+      }
+    },
+    {
+      "source": "Read-only audit of the FFXIV 16-voice ceiling and 14&nbsp;notes/sec/channel rate cap. Returns <code>globalPeak</code>, <code>overflowRanges</code> and <code>rateHotspots</code> - see <a href=\"ffxiv-voice-limiter.html#ai-tool\">FFXIV Voice Limiter</a>",
+      "translation": "Audit en lecture seule du plafond de 16 voix de FFXIV et de la limite de 14&nbsp;notes/s/canal. Renvoie <code>globalPeak</code>, <code>overflowRanges</code> et <code>rateHotspots</code> - voir <a href=\"ffxiv-voice-limiter.html#ai-tool\">Limiteur de voix FFXIV</a>",
+      "context": "td"
+    },
+    {
+      "source": "The matching action tool: thins overloaded moments and over-dense passages (whole file or a tick range). Defaults to a dry run and requires the user's confirmation before the real pass - see <a href=\"auto-fit-voice-load.html#ai-tool\">Auto-Fit Voice Load</a>",
+      "translation": "L'outil d'action correspondant&nbsp;: allège les moments surchargés et les passages trop denses (tout le fichier ou une plage de ticks). Par défaut une simulation, avec confirmation de l'utilisateur exigée avant l'exécution réelle - voir <a href=\"auto-fit-voice-load.html#ai-tool\">Auto-Fit de la charge de voix</a>",
+      "context": "td"
+    },
+    {
+      "source": "Generator and transcription tools",
+      "translation": "Outils de génération et de transcription",
+      "context": "h3"
+    },
+    {
+      "source": "Nine more tools hand the <a href=\"midicreator.html\">MidiCreator</a> models and the <a href=\"transcribe.html\">transcriber</a> to the AI. They appear for MidiPilot's Agent mode and for MCP clients when the box <b>Let MidiPilot and MCP clients use the generator and the transcriber</b> in <a href=\"midipilot-settings.html#midi-models\">Settings &rarr; MIDI Models</a> is ticked. In these jobs the MIDI model writes the notes; the AI plans, sets the knobs, judges the variants and picks.",
+      "translation": "Neuf outils de plus confient à l'IA les modèles <a href=\"midicreator.html\">MidiCreator</a> et le <a href=\"transcribe.html\">transcripteur</a>. Ils apparaissent pour le mode Agent de MidiPilot et pour les clients MCP quand la case <b>Laisser MidiPilot et les clients MCP utiliser le générateur et le transcripteur</b> est cochée dans <a href=\"midipilot-settings.html#midi-models\">Paramètres &rarr; Modèles MIDI</a>. Dans ces tâches, c'est le modèle MIDI qui écrit les notes&nbsp;; l'IA planifie, règle les paramètres, juge les variantes et choisit.",
+      "context": "p",
+      "hints": {
+        "Let MidiPilot and MCP clients use the generator and the transcriber": [
+          "Laisser MidiPilot et les clients MCP utiliser le générateur et le transcripteur"
+        ]
+      }
+    },
+    {
+      "source": "Together with the tools the AI gets a guide on how to steer the models - what a prompt is for a model that reads no text, which knob does what, and to ask before it generates repeatedly. MidiPilot carries the short rules with every request and reads the part of the guide a task needs with a tool of its own, <code>get_midicreator_guide</code> (generating, whole songs, the models, transcribing). MCP clients read the whole guide as the resource <code>midi://midicreator-guide</code>.",
+      "translation": "Avec les outils, l'IA reçoit un guide sur la façon de piloter les modèles - à quoi sert un prompt pour un modèle qui ne lit aucun texte, quel réglage fait quoi, et demander avant de générer à répétition. MidiPilot joint à chaque requête les règles courtes et lit la partie du guide dont une tâche a besoin avec un outil à part, <code>get_midicreator_guide</code> (génération, morceaux entiers, modèles, transcription). Les clients MCP lisent le guide entier comme ressource <code>midi://midicreator-guide</code>.",
+      "context": "p"
+    },
+    {
+      "source": "One generator run: continue the music of the document (the bars before a position, the selection, or a tick range, optionally only some tracks) or compose inside a frame (instruments, drum kit, tempo, time signature, key). Returns the variants with a summary each - new notes, first and last bar, and per channel the note count, range, polyphony, how many different pitches it uses and whether it repeats a short figure all the time; for the drums which parts play (kick, snare, hi-hats, cymbals, toms); and which channels double each other in octaves or move in the same rhythm - and the seed that was used. Nothing in the document changes.",
+      "translation": "Une exécution du générateur&nbsp;: prolonger la musique du document (les mesures avant une position, la sélection ou une plage de ticks, éventuellement seulement certaines pistes) ou composer dans un cadre (instruments, kit de batterie, tempo, signature rythmique, tonalité). Renvoie les variantes avec un résumé pour chacune - nouvelles notes, première et dernière mesure, et par canal le nombre de notes, l'étendue, la polyphonie, le nombre de hauteurs différentes utilisées et si une courte figure se répète en permanence&nbsp;; pour la batterie, quelles parties jouent (grosse caisse, caisse claire, charleys, cymbales, toms)&nbsp;; et quels canaux se doublent à l'octave ou suivent le même rythme - ainsi que le seed utilisé. Rien ne change dans le document.",
+      "context": "td"
+    },
+    {
+      "source": "Read the notes of one variant - bar, tick, channel, pitch, velocity, duration - to check it against the request before applying it",
+      "translation": "Lire les notes d'une variante - mesure, tick, canal, hauteur, vélocité, durée - pour la comparer à la demande avant de l'appliquer",
+      "context": "td"
+    },
+    {
+      "source": "Insert a continuation into the tracks that play its channels (one undo step), or open any variant as a new tab",
+      "translation": "Insérer une continuation dans les pistes qui jouent ses canaux (une seule étape d'annulation), ou ouvrir n'importe quelle variante dans un nouvel onglet",
+      "context": "td"
+    },
+    {
+      "source": "Let the editor's own planner - the language model chosen in the <a href=\"song-plan.html\">Song Plan</a> tab, with its planning rules - turn a description (style, song, what to exclude, length, weirdness, accuracy) into a song plan. The plan shows in the Song Plan tab while it is written and lands in its recent plans.",
+      "translation": "Laisser le planificateur de l'éditeur - le modèle de langage choisi dans l'onglet <a href=\"song-plan.html\">Song Plan</a>, avec ses règles de planification - transformer une description (style, morceau, ce qu'il faut exclure, durée, étrangeté, précision) en plan de morceau. Le plan s'affiche dans l'onglet Song Plan pendant qu'il est écrit et se retrouve dans ses plans récents.",
+      "context": "td"
+    },
+    {
+      "source": "Let the planner change a plan as described in words, for example \"longer chorus, add a breakdown after chorus 2\"; returns the complete new plan",
+      "translation": "Laisser le planificateur modifier un plan comme on le décrit avec des mots, par exemple &laquo;&nbsp;refrain plus long, ajoute un breakdown après le refrain 2&nbsp;&raquo;&nbsp;; renvoie le nouveau plan complet",
+      "context": "td"
+    },
+    {
+      "source": "Build a whole song from a plan of sections - from <code>plan_song</code> or written by the AI itself; see <a href=\"song-plan.html\">Song Plan</a>. Like the tab it can let the language model pick each section's variant (with style and exclude), or wait for you to listen and pick in the pick window. The song opens as a new tab, each section one undo step.",
+      "translation": "Construire un morceau entier à partir d'un plan de sections - issu de <code>plan_song</code> ou écrit par l'IA elle-même&nbsp;; voir <a href=\"song-plan.html\">Song Plan</a>. Comme l'onglet, l'outil peut laisser le modèle de langage choisir la variante de chaque section (avec style et exclusion), ou attendre que vous écoutiez et choisissiez dans la fenêtre de choix. Le morceau s'ouvre dans un nouvel onglet, chaque section constituant une étape d'annulation.",
+      "context": "td"
+    },
+    {
+      "source": "Read what transcription needs: the installed models, the instrument names, whether the beat tracker is installed, and whether a job is running",
+      "translation": "Lire ce dont la transcription a besoin&nbsp;: les modèles installés, les noms d'instruments, si le détecteur de temps est installé, et si une tâche est en cours",
+      "context": "td"
+    },
+    {
+      "source": "Turn an audio file on this PC into MIDI and open it as a new tab - with the same settings as the <a href=\"transcribe.html\">Transcribe</a> tab: tempo detection or the recording's own time, snapping, the number of readings and how many must agree, and an instrument list",
+      "translation": "Transformer un fichier audio de ce PC en MIDI et l'ouvrir dans un nouvel onglet - avec les mêmes réglages que l'onglet <a href=\"transcribe.html\">Transcribe</a>&nbsp;: détection du tempo ou temps propre à l'enregistrement, grille, nombre de passes et combien doivent concorder, et liste d'instruments",
+      "context": "td"
+    },
+    {
+      "source": "Check the document against a recording: how many readings of the recording have each note, which notes several readings heard that are missing, the numbers per track and the measures that fit worst. On request it removes the notes no reading has and adds the ones the readings agree on - one undo step. See <a href=\"transcribe.html#compare\">Cleaning up with MidiPilot</a>.",
+      "translation": "Comparer le document à un enregistrement&nbsp;: combien de passes de l'enregistrement contiennent chaque note, quelles notes que plusieurs passes ont entendues manquent, les chiffres par piste et les mesures qui concordent le moins. Sur demande, il supprime les notes qu'aucune passe n'a et ajoute celles sur lesquelles les passes concordent - une seule étape d'annulation. Voir <a href=\"transcribe.html#compare\">Nettoyer avec MidiPilot</a>.",
+      "context": "td"
+    },
+    {
+      "source": "A generation on a Hugging Face Space uses the GPU quota of the account set in <a href=\"midipilot-settings.html#midi-models\">Settings &gt; MIDI Models</a>; models on this PC and all transcription tools run locally.",
+      "translation": "Une génération sur un Space Hugging Face utilise le quota de GPU du compte défini dans <a href=\"midipilot-settings.html#midi-models\">Paramètres &gt; Modèles MIDI</a>&nbsp;; les modèles sur ce PC et tous les outils de transcription s'exécutent en local.",
+      "context": "p"
+    },
+    {
+      "source": "A variant opened as a new document, a built song and a transcription each open in a new tab, and the tool's answer names that tab. The AI keeps working on the document it had until it moves there: MidiPilot with <code>switch_document</code>, which the chat announces, an MCP client with <code>get_editor_state</code>. A continuation is inserted into the document its generation was started on, and the answer says so when the AI is working on another one.",
+      "translation": "Une variante ouverte comme nouveau document, un morceau construit et une transcription s'ouvrent chacun dans un nouvel onglet, et la réponse de l'outil nomme cet onglet. L'IA continue de travailler sur le document qu'elle avait jusqu'à ce qu'elle y passe&nbsp;: MidiPilot avec <code>switch_document</code>, que le chat annonce, un client MCP avec <code>get_editor_state</code>. Une continuation est insérée dans le document sur lequel sa génération a été lancée, et la réponse le dit quand l'IA travaille sur un autre.",
+      "context": "p"
+    },
+    {
+      "source": "Jobs that take longer than one tool call",
+      "translation": "Tâches plus longues qu'un appel d'outil",
+      "context": "h4"
+    },
+    {
+      "source": "A transcription or a song build can take many minutes, while an MCP client waits for a tool call only so long. So that the AI is not left without an answer, a tool that is not finished after 45 seconds answers with the status <b>running</b>: the job's number (<code>taskId</code>), how long it has been running, and the progress line and percentage the editor shows. The job goes on in the editor. MCP clients get two more tools for what follows:",
+      "translation": "Une transcription ou la construction d'un morceau peut durer de nombreuses minutes, alors qu'un client MCP n'attend un appel d'outil que pendant un temps limité. Pour que l'IA ne reste pas sans réponse, un outil qui n'est pas terminé au bout de 45 secondes répond avec l'état <b>en cours</b>&nbsp;: le numéro de la tâche (<code>taskId</code>), depuis combien de temps elle tourne, ainsi que la ligne de progression et le pourcentage que montre l'éditeur. La tâche se poursuit dans l'éditeur. Les clients MCP disposent de deux outils de plus pour la suite&nbsp;:",
+      "context": "p",
+      "hints": {
+        "running": [
+          "en cours"
+        ]
+      }
+    },
+    {
+      "source": "The state of a long-running job. While it runs: status <b>running</b> with the progress. Once it is finished: status <b>done</b> with the result of the tool that started it. It waits for the end for up to <code>waitSeconds</code> (45 by default), so the AI can wait in a few calls instead of asking again and again. It also answers after a tool call timed out on the client's side.",
+      "translation": "L'état d'une tâche de longue durée. Pendant qu'elle tourne&nbsp;: état <b>en cours</b> avec la progression. Une fois terminée&nbsp;: état <b>done</b> avec le résultat de l'outil qui l'a lancée. Il attend la fin jusqu'à <code>waitSeconds</code> (45 par défaut), de sorte que l'IA peut attendre en quelques appels au lieu de redemander sans cesse. Il répond aussi après qu'un appel d'outil a dépassé le délai côté client.",
+      "context": "td",
+      "hints": {
+        "running": [
+          "en cours"
+        ]
+      }
+    },
+    {
+      "source": "Stops a long-running job, as <b>Stop</b> in the editor would: a generation, a plan request, a song build, a transcription or a comparison. What a stopped song build already wrote stays in its tab, and the Song Plan tab can resume it.",
+      "translation": "Arrête une tâche de longue durée, comme le ferait <b>Stop</b> dans l'éditeur&nbsp;: une génération, une demande de plan, la construction d'un morceau, une transcription ou une comparaison. Ce qu'une construction de morceau arrêtée a déjà écrit reste dans son onglet, et l'onglet Song Plan peut la reprendre.",
+      "context": "td",
+      "hints": {
+        "Stop": [
+          "Stop"
+        ]
+      }
+    },
+    {
+      "source": "Both take the <code>taskId</code> of the <b>running</b> answer (<code>jobId</code> is accepted as its older name) and reach only the jobs the client's own MCP session started - another connected client never receives or stops them. The <code>jobId</code> inside a <code>generate_midi</code> result is a different number: the one <code>get_generated_variant</code> and <code>apply_generated_variant</code> take. When a client ends its session, its jobs that are still running are stopped; a session that only times out leaves them running in the editor.",
+      "translation": "Les deux prennent le <code>taskId</code> de la réponse <b>en cours</b> (<code>jobId</code> est accepté comme son ancien nom) et n'atteignent que les tâches lancées par la propre session MCP du client - un autre client connecté ne les reçoit ni ne les arrête jamais. Le <code>jobId</code> dans un résultat de <code>generate_midi</code> est un autre numéro&nbsp;: celui que prennent <code>get_generated_variant</code> et <code>apply_generated_variant</code>. Quand un client met fin à sa session, ses tâches encore en cours sont arrêtées&nbsp;; une session qui expire simplement les laisse tourner dans l'éditeur.",
+      "context": "p",
+      "hints": {
+        "running": [
+          "en cours"
+        ]
+      }
+    },
+    {
+      "source": "MidiPilot's own Agent mode waits for a job without a limit and needs none of this.",
+      "translation": "Le mode Agent de MidiPilot attend une tâche sans limite et n'a besoin de rien de tout cela.",
+      "context": "p"
+    },
+    {
+      "source": "Saving and opening documents",
+      "translation": "Enregistrer et ouvrir des documents",
+      "context": "h3"
+    },
+    {
+      "source": "MidiPilot and MCP clients can create, open, save and close documents themselves. None of these tools opens a dialog. A file you opened is only written over when you say so; everything else the AI saves is a <b>marked copy</b>:",
+      "translation": "MidiPilot et les clients MCP peuvent créer, ouvrir, enregistrer et fermer des documents eux-mêmes. Aucun de ces outils n'ouvre de boîte de dialogue. Un fichier que vous avez ouvert n'est écrasé que si vous le dites&nbsp;; tout ce que l'IA enregistre d'autre est une <b>copie marquée</b>&nbsp;:",
+      "context": "p"
+    },
+    {
+      "source": "<b>Overwrite or copy - you decide.</b> When the AI saves a document you opened from a MIDI file, it first asks you in the chat whether to overwrite that file or keep it and save a copy. Your answer counts for that file in that tab until you close it, so the AI asks only once; after a Save As to another MIDI file, or for a file in another tab, it asks again. In the MidiPilot settings, <b>AI saves your file</b> can settle it for good: <i>Ask each time</i> (the default), <i>Always save a copy</i> or <i>Always overwrite</i>. The setting applies to MidiPilot and to MCP clients alike.",
+      "translation": "<b>Écraser ou copier - c'est vous qui décidez.</b> Quand l'IA enregistre un document que vous avez ouvert depuis un fichier MIDI, elle vous demande d'abord dans le chat s'il faut écraser ce fichier ou le garder et enregistrer une copie. Votre réponse vaut pour ce fichier dans cet onglet jusqu'à sa fermeture, de sorte que l'IA ne demande qu'une fois&nbsp;; après un Enregistrer sous vers un autre fichier MIDI, ou pour un fichier dans un autre onglet, elle redemande. Dans les paramètres de MidiPilot, <b>L'IA enregistre votre fichier</b> peut trancher une fois pour toutes&nbsp;: <i>Demander à chaque fois</i> (par défaut), <i>Toujours enregistrer une copie</i> ou <i>Toujours écraser</i>. Le réglage s'applique de la même façon à MidiPilot et aux clients MCP.",
+      "context": "li"
+    },
+    {
+      "source": "<b>The mark shows who wrote it.</b> MidiPilot saves a copy of <code>mozart.mid</code> as <code>mozart.midipilot.mid</code>, an MCP client as <code>mozart.mcp.mid</code>. A copy is always a Standard MIDI file (<code>.mid</code>), and it is written next to the source. An imported Guitar Pro, MusicXML, MuseScore or MML file cannot be written back, so it always gets the copy.",
+      "translation": "<b>La marque indique qui l'a écrit.</b> MidiPilot enregistre une copie de <code>mozart.mid</code> sous le nom <code>mozart.midipilot.mid</code>, un client MCP sous <code>mozart.mcp.mid</code>. Une copie est toujours un fichier MIDI standard (<code>.mid</code>) et elle est écrite à côté de la source. Un fichier Guitar Pro, MusicXML, MuseScore ou MML importé ne peut pas être réécrit, il reçoit donc toujours la copie.",
+      "context": "li"
+    },
+    {
+      "source": "<b>The tab continues on the copy.</b> After a copy is saved the tab shows the new name and works on the copy; the original on disk is unchanged. Saving again writes into the same copy.",
+      "translation": "<b>L'onglet continue sur la copie.</b> Une fois la copie enregistrée, l'onglet affiche le nouveau nom et travaille sur la copie&nbsp;; l'original sur le disque reste inchangé. Un nouvel enregistrement écrit dans la même copie.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Taken names get a counter.</b> If <code>mozart.midipilot.mid</code> already exists and is not the document being saved, the AI writes <code>mozart.midipilot.2.mid</code>.",
+      "translation": "<b>Les noms pris reçoivent un compteur.</b> Si <code>mozart.midipilot.mid</code> existe déjà et n'est pas le document enregistré, l'IA écrit <code>mozart.midipilot.2.mid</code>.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Untitled documents need a name.</b> The AI takes a short name from your request and asks when there is nothing to go on. A plain name is saved in the folder you last opened a file from; a full path you give is used as given, with mark and extension added.",
+      "translation": "<b>Les documents sans titre ont besoin d'un nom.</b> L'IA reprend un nom court de votre demande et demande quand il n'y a rien sur quoi s'appuyer. Un nom simple est enregistré dans le dossier d'où vous avez ouvert un fichier en dernier&nbsp;; un chemin complet que vous donnez est utilisé tel quel, avec la marque et l'extension ajoutées.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Keeping the original.</b> When you ask the AI to keep the original while it changes a lot, it saves the copy first and edits afterwards, so a later <b>Ctrl+S</b> lands in the copy.",
+      "translation": "<b>Garder l'original.</b> Quand vous demandez à l'IA de garder l'original alors qu'elle modifie beaucoup, elle enregistre d'abord la copie et modifie ensuite, de sorte qu'un <b>Ctrl+S</b> ultérieur arrive dans la copie.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Working in a copy tab</b> (<code>clone_document</code>) keeps the original tab open and unchanged: the copy opens in a new tab without a file, and the AI moves there before it edits. The copy is saved like an untitled document, under a name.",
+      "translation": "<b>Travailler dans un onglet de copie</b> (<code>clone_document</code>) laisse l'onglet d'origine ouvert et inchangé&nbsp;: la copie s'ouvre dans un nouvel onglet sans fichier, et l'IA s'y déplace avant de modifier. La copie est enregistrée comme un document sans titre, sous un nom.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Saving under another name</b> (<code>save_document_as</code>) writes a new marked file and the tab continues on it; the previous file stays where it is.",
+      "translation": "<b>Enregistrer sous un autre nom</b> (<code>save_document_as</code>) écrit un nouveau fichier marqué et l'onglet continue sur lui&nbsp;; le fichier précédent reste où il est.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Closing</b> works only for a tab without unsaved changes; the AI never discards work. The last tab of the left editor group and the document a running MidiPilot agent works on stay open.",
+      "translation": "<b>La fermeture</b> ne fonctionne que pour un onglet sans modifications non enregistrées&nbsp;; l'IA ne jette jamais un travail. Le dernier onglet du groupe d'éditeurs de gauche et le document sur lequel travaille un agent MidiPilot en cours restent ouverts.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Opening</b> never writes anything. SID tunes are opened from the <b>File</b> menu, because their import asks for a song length.",
+      "translation": "<b>L'ouverture</b> n'écrit jamais rien. Les morceaux SID s'ouvrent depuis le menu <b>Fichier</b>, car leur importation demande une durée de morceau.",
+      "context": "li",
+      "hints": {
+        "File": [
+          "Fichier"
+        ]
+      }
+    },
+    {
+      "source": "MidiPilot transposed the song and asks whether to overwrite the opened MIDI file or save a copy; the save step waits for the answer",
+      "translation": "MidiPilot a transposé le morceau et demande s'il faut écraser le fichier MIDI ouvert ou enregistrer une copie&nbsp;; l'étape d'enregistrement attend la réponse",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "After the answer &quot;save as a copy&quot; MidiPilot saves a marked copy, the tab continues on it and the original stays unchanged",
+      "translation": "Après la réponse « enregistrer comme copie », MidiPilot enregistre une copie marquée, l'onglet continue sur elle et l'original reste inchangé",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Saving a file you opened - MidiPilot asks first and saves nothing until you answer (left); after your answer it saves the copy and says where (right)",
+      "translation": "Enregistrement d'un fichier que vous avez ouvert - MidiPilot demande d'abord et n'enregistre rien avant votre réponse (à gauche)&nbsp;; après votre réponse, il enregistre la copie et dit où (à droite)",
+      "context": "div"
+    },
+    {
+      "source": "Saving, opening, cloning and closing are not undo steps. You see them in the tab title, as a status-bar message, and - for MidiPilot - as a chat line with the saved path. <b>File &rarr; Save</b> and <b>Save As</b> keep their dialogs; the rules above apply to the AI tools only.",
+      "translation": "Enregistrer, ouvrir, cloner et fermer ne sont pas des étapes d'annulation. Vous les voyez dans le titre de l'onglet, dans un message de la barre d'état et - pour MidiPilot - dans une ligne du chat avec le chemin enregistré. <b>Fichier &rarr; Enregistrer</b> et <b>Enregistrer sous</b> gardent leurs boîtes de dialogue&nbsp;; les règles ci-dessus ne s'appliquent qu'aux outils de l'IA.",
+      "context": "p",
+      "hints": {
+        "File": [
+          "Fichier"
+        ],
+        "Save": [
+          "Enregistrer"
+        ],
+        "Save As": [
+          "Enregistrer sous"
+        ]
+      }
+    },
+    {
+      "source": "MCP Server - External AI Clients",
+      "translation": "Serveur MCP - clients d'IA externes",
+      "context": "h2"
+    },
+    {
+      "source": "MidiEditor AI includes a built-in <b>MCP (Model Context Protocol)</b> server that exposes the same <b>33 core tools</b> MidiPilot uses, plus its own variant of <code>switch_document</code> - one that also brings the chosen tab to the front -, <code>get_task_instructions</code> for the chosen <a href=\"midipilot-settings.html#tasks\">task</a>, and the six FFXIV tools whenever FFXIV mode is on. Instead of using the built-in chat panel, you can connect <b>Claude Desktop</b>, <b>VS Code Copilot</b>, <b>Cursor</b>, <b>Windsurf</b>, or any other MCP-compatible client and let it edit your MIDI files directly.",
+      "translation": "MidiEditor AI comprend un serveur <b>MCP (Model Context Protocol)</b> intégré qui expose les mêmes <b>33 outils de base</b> que MidiPilot utilise, plus sa propre variante de <code>switch_document</code> - qui amène aussi l'onglet choisi au premier plan -, <code>get_task_instructions</code> pour la <a href=\"midipilot-settings.html#tasks\">tâche</a> choisie, et les six outils FFXIV dès que le mode FFXIV est activé. Au lieu du panneau de chat intégré, vous pouvez connecter <b>Claude Desktop</b>, <b>VS Code Copilot</b>, <b>Cursor</b>, <b>Windsurf</b> ou tout autre client compatible MCP et le laisser modifier directement vos fichiers MIDI.",
+      "context": "p"
+    },
+    {
+      "source": "Enable the MCP server in <b>Settings &rarr; MidiPilot AI &rarr; MCP Server</b>, copy the config JSON, paste it into your AI client, and you&rsquo;re ready. All tool calls appear in the Protocol panel with the client name (e.g. &ldquo;MidiPilotMCP (VS Code Copilot Claude Opus 4.6)&rdquo;) and support full undo.",
+      "translation": "Activez le serveur MCP dans <b>Paramètres &rarr; MidiPilot AI &rarr; Serveur MCP</b>, copiez le JSON de configuration, collez-le dans votre client d'IA, et c'est prêt. Tous les appels d'outils apparaissent dans le panneau Historique avec le nom du client (p. ex. &laquo;&nbsp;MidiPilotMCP (VS Code Copilot Claude Opus 4.6)&nbsp;&raquo;) et prennent en charge l'annulation complète.",
+      "context": "p",
+      "hints": {
+        "Settings": [
+          "Paramètres"
+        ],
+        "MidiPilot AI": [
+          "MidiPilot AI"
+        ],
+        "MCP Server": [
+          "Serveur MCP"
+        ]
+      }
+    },
+    {
+      "source": "&#x1F4D6; <b><a href=\"mcp-server.html\">Full MCP Server Documentation &rarr;</a></b>",
+      "translation": "&#x1F4D6; <b><a href=\"mcp-server.html\">Documentation complète du serveur MCP &rarr;</a></b>",
+      "context": "p"
+    },
+    {
+      "source": "<a href=\"midipilot-modes.html\">MidiPilot Modes and Conversations</a> - Agent mode, the loop that calls these tools one after another.",
+      "translation": "<a href=\"midipilot-modes.html\">Modes et conversations de MidiPilot</a> - le mode Agent, la boucle qui appelle ces outils l'un après l'autre.",
+      "context": "li"
+    },
+    {
+      "source": "<a href=\"midipilot-ffxiv.html\">MidiPilot in FFXIV Bard Mode</a> - the mode that adds the six FFXIV tools to the list.",
+      "translation": "<a href=\"midipilot-ffxiv.html\">MidiPilot en mode barde FFXIV</a> - le mode qui ajoute les six outils FFXIV à la liste.",
+      "context": "li"
+    },
+    {
+      "source": "<a href=\"midipilot-settings.html\">MidiPilot Settings and Providers</a> - picking a model that supports tool calling, and the step limit for a run.",
+      "translation": "<a href=\"midipilot-settings.html\">Paramètres et fournisseurs de MidiPilot</a> - choisir un modèle qui prend en charge les appels d'outils, et la limite d'étapes d'une exécution.",
+      "context": "li"
+    }
+  ]
+}

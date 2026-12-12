@@ -31,6 +31,7 @@
 #include <QDragLeaveEvent>
 #include <QResizeEvent>
 #include <QDropEvent>
+#include <QEvent>
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QFormLayout>
@@ -162,7 +163,9 @@ void TranscribeWidget::buildUi() {
     _file->setPlaceholderText(tr("An audio file - or drop one here"));
     // a file dragged over the field goes to the tab (its drop target), not into the text
     _file->setAcceptDrops(false);
-    // (its tool tip names the formats this installation reads: showEvent())
+    // (its tool tip names the formats this installation reads: eventFilter(), on the
+    // first hover)
+    _file->installEventFilter(this);
     connect(_file, &QLineEdit::textChanged, this, [this]() {
         // the two corrections of the beat tracker belong to the recording they were set
         // for: another one starts with the beats and the bars as tracked
@@ -860,15 +863,21 @@ QString TranscribeWidget::selectUnsure() {
     return text;
 }
 
-void TranscribeWidget::showEvent(QShowEvent *event) {
-    QWidget::showEvent(event);
-    if (_file && _file->toolTip().isEmpty()) {
+bool TranscribeWidget::eventFilter(QObject *watched, QEvent *event) {
+    if (watched == _file && event->type() == QEvent::ToolTip && _file->toolTip().isEmpty()) {
         // The formats this installation has decoders for, not a fixed list - asked when
-        // the tab is first looked at: the question loads Qt Multimedia's backend, which
-        // the editor's start should not wait for.
+        // the tip is first wanted: the question loads Qt Multimedia's backend, which
+        // neither the editor's start nor the first look at the tab should wait for.
+        // (The event goes on: the tip shows on this very hover.)
         _file->setToolTip(tr("%1 - up to %n minute(s)", nullptr, TranscribeService::kMaxMinutes)
                               .arg(TranscribeService::readableEndings().join(QStringLiteral(", "))));
     }
+    return QWidget::eventFilter(watched, event);
+}
+
+void TranscribeWidget::showEvent(QShowEvent *event) {
+    QWidget::showEvent(event);
+    // (the file field's tool tip is not filled here: eventFilter())
     // what the check found the first time; looked for again after "Models..."
     // and by "Check again" in the Settings - not on every visit of the tab
     updateDeviceInfo();

@@ -198,8 +198,12 @@ touched.
 
 ## What stays English
 
-Everything the AI reads (tool descriptions, tool results, system prompts), the
-log, and the manual.
+Everything the AI reads (tool descriptions, tool results, system prompts, the
+manual it looks things up in) and the log. One exception: a new Song Plan tab
+is titled in the interface language, and tools report that title.
+
+The website and the manual on it are translated apart from the editor, with
+their own files and rules: see [manual_i18n/README.md](../manual_i18n/README.md).
 
 ## For developers
 

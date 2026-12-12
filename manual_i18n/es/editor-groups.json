@@ -1,0 +1,328 @@
+{
+  "language": "es",
+  "page": "editor-groups.html",
+  "segments": [
+    {
+      "source": "Tabs &amp; Editor Groups - MidiEditor AI Manual",
+      "translation": "Pestañas y grupos de editores - Manual de MidiEditor AI",
+      "context": "title"
+    },
+    {
+      "source": "You can keep several MIDI files open at once as <b>tabs</b> and view two of them <b>side by side</b> in independent <b>editor groups</b>. Each group has its own tab bar, its own set of open documents and its own fully-editable note view.",
+      "translation": "Puedes mantener abiertos varios archivos MIDI a la vez como <b>pestañas</b> y ver dos de ellos <b>en paralelo</b> en <b>grupos de editores</b> independientes. Cada grupo tiene su propia barra de pestañas, su propio conjunto de documentos abiertos y su propia vista de notas totalmente editable.",
+      "context": "p"
+    },
+    {
+      "source": "Two editor groups side by side, each with its own tab bar",
+      "translation": "Dos grupos de editores en paralelo, cada uno con su propia barra de pestañas",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Working with tabs",
+      "translation": "Trabajar con pestañas",
+      "context": "h3"
+    },
+    {
+      "source": "<b>File &rarr; New</b> and <b>File &rarr; Open</b> now open each document in its own tab instead of replacing the current one. The tab bar sits directly above the timeline.",
+      "translation": "<b>Archivo &rarr; Nuevo</b> y <b>Archivo &rarr; Abrir</b> abren ahora cada documento en su propia pestaña, en lugar de reemplazar el actual. La barra de pestañas está justo encima de la línea de tiempo.",
+      "context": "p",
+      "hints": {
+        "File": [
+          "Archivo"
+        ],
+        "New": [
+          "Nuevo"
+        ],
+        "Open": [
+          "Abrir"
+        ]
+      }
+    },
+    {
+      "source": "<b>Switch</b> documents by clicking a tab.",
+      "translation": "<b>Cambia</b> de documento haciendo clic en una pestaña.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Close</b> a tab with its <b>&#x2715;</b> button. If the document has unsaved changes you are asked to save first.",
+      "translation": "<b>Cierra</b> una pestaña con su botón <b>&#x2715;</b>. Si el documento tiene cambios sin guardar, se te pide guardar primero.",
+      "context": "li",
+      "hints": {
+        "Close": [
+          "Cerrar"
+        ]
+      }
+    },
+    {
+      "source": "<b>Reorder</b> tabs by dragging them along the bar.",
+      "translation": "<b>Reordena</b> las pestañas arrastrándolas por la barra.",
+      "context": "li"
+    },
+    {
+      "source": "<b>New tab</b> with the <b>+</b> button at the left of the bar.",
+      "translation": "<b>Nueva pestaña</b> con el botón <b>+</b> a la izquierda de la barra.",
+      "context": "li"
+    },
+    {
+      "source": "Each document keeps its <b>own</b> selection, track/channel visibility, zoom and scroll position, so switching tabs never disturbs another document's view - a tab comes back exactly where you left it.",
+      "translation": "Cada documento conserva su <b>propia</b> selección, visibilidad de pistas y canales, zoom y posición de desplazamiento, así que cambiar de pestaña nunca altera la vista de otro documento: una pestaña vuelve exactamente como la dejaste.",
+      "context": "li"
+    },
+    {
+      "source": "When you quit, all unsaved tabs (in <em>both</em> groups) are listed for saving - nothing is discarded silently.",
+      "translation": "Al salir, se enumeran para guardar todas las pestañas sin guardar (de <em>ambos</em> grupos): nada se descarta sin avisar.",
+      "context": "p"
+    },
+    {
+      "source": "MidiPilot and tabs",
+      "translation": "MidiPilot y las pestañas",
+      "context": "h3"
+    },
+    {
+      "source": "When <a href=\"midipilot.html\">MidiPilot</a> edits a file, the result is applied to the document you started it on. You can switch to another tab while it works - the edit still lands on the original document, on the tracks and selection it was reasoning about. Only when you explicitly ask the agent to work on another open tab does it switch documents: the chat announces the switch, the visible tab stays put, and from then on its edits (and their undo steps) land in that document.",
+      "translation": "Cuando <a href=\"midipilot.html\">MidiPilot</a> edita un archivo, el resultado se aplica al documento en el que lo iniciaste. Puedes cambiar a otra pestaña mientras trabaja: la edición sigue llegando al documento original, a las pistas y la selección sobre las que razonaba. Solo cuando pides expresamente al agente que trabaje en otra pestaña abierta cambia de documento: el chat anuncia el cambio, la pestaña visible no se mueve y, a partir de ese momento, sus ediciones (y sus pasos de deshacer) se aplican a ese documento.",
+      "context": "p"
+    },
+    {
+      "source": "The tab tools",
+      "translation": "Las herramientas de pestañas",
+      "context": "h3"
+    },
+    {
+      "source": "In the default two-row toolbar a small <b>tab-tools row</b> appears under the standard <i>New / Open / Save / Undo / Redo</i> buttons:",
+      "translation": "En la barra de herramientas predeterminada de dos filas, aparece una pequeña <b>fila de herramientas de pestañas</b> bajo los botones estándar <i>Nuevo / Abrir / Guardar / Deshacer / Rehacer</i>:",
+      "context": "p"
+    },
+    {
+      "source": "Tab-tools row: New Tab, Split, Clone",
+      "translation": "Fila de herramientas de pestañas: Nueva pestaña, Dividir, Clonar",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "New Tab",
+      "translation": "Nueva pestaña",
+      "context": "td>b",
+      "hints": {
+        "New Tab": [
+          "Nueva pestaña"
+        ]
+      }
+    },
+    {
+      "source": "Opens a new, empty document in a tab in the focused group.",
+      "translation": "Abre un documento nuevo y vacío en una pestaña del grupo con el foco.",
+      "context": "td"
+    },
+    {
+      "source": "Split",
+      "translation": "Dividir",
+      "context": "td>b",
+      "hints": {
+        "Split": [
+          "Dividir"
+        ]
+      }
+    },
+    {
+      "source": "Creates the second editor group (and toggles it - see below).",
+      "translation": "Crea el segundo grupo de editores (y lo activa o desactiva; véase más abajo).",
+      "context": "td"
+    },
+    {
+      "source": "Clone",
+      "translation": "Clonar",
+      "context": "td>b",
+      "hints": {
+        "Clone": [
+          "Clonar"
+        ]
+      }
+    },
+    {
+      "source": "Duplicates the current document into a new, unsaved &ldquo;<i>&lt;name&gt;</i> (copy)&rdquo; tab so you can experiment without touching the original.",
+      "translation": "Duplica el documento actual en una pestaña nueva y sin guardar llamada “<i>&lt;nombre&gt;</i> (copia)”, para que puedas experimentar sin tocar el original.",
+      "context": "td"
+    },
+    {
+      "source": "Close All Tabs",
+      "translation": "Cerrar todas las pestañas",
+      "context": "td>b",
+      "hints": {
+        "Close All Tabs": [
+          "Cerrar todas las pestañas"
+        ]
+      }
+    },
+    {
+      "source": "Closes every tab in both groups - with a save prompt for each unsaved document - and starts fresh with a single empty document.",
+      "translation": "Cierra todas las pestañas de ambos grupos, con un aviso de guardado por cada documento sin guardar, y empieza de nuevo con un único documento vacío.",
+      "context": "td"
+    },
+    {
+      "source": "<b>Clone</b> in action:",
+      "translation": "<b>Clonar</b> en acción:",
+      "context": "p",
+      "hints": {
+        "Clone": [
+          "Clonar"
+        ]
+      }
+    },
+    {
+      "source": "Cloning the current document into a new (copy) tab",
+      "translation": "Clonar el documento actual en una pestaña nueva (copia)",
+      "context": "attr:aria-label video"
+    },
+    {
+      "source": "Splitting into two editor groups",
+      "translation": "Dividir en dos grupos de editores",
+      "context": "h3"
+    },
+    {
+      "source": "Press <b>Split</b> (or <b>View &rarr; Compare View (side by side)</b>) to open a second group beside the first. The selected tab moves over into the new group, and both groups become independent, fully editable panes. The <b>focused</b> pane is the one you last clicked: the side panels, tools, selection, zoom, scrolling and the playback cursor all follow it, so the shared scrollbars move whichever side you are working in. The focused group's tabs stay fully lit while the other group's tabs dim, so you can always tell which side is active.",
+      "translation": "Pulsa <b>Dividir</b> (o <b>Ver &rarr; Vista de comparación (en paralelo)</b>) para abrir un segundo grupo junto al primero. La pestaña seleccionada pasa al grupo nuevo y ambos grupos se convierten en paneles independientes y totalmente editables. El panel <b>con el foco</b> es el último en el que hiciste clic: los paneles laterales, las herramientas, la selección, el zoom, el desplazamiento y el cursor de reproducción lo siguen, de modo que las barras de desplazamiento compartidas se mueven en el lado en el que estés trabajando. Las pestañas del grupo con el foco se ven con toda su intensidad y las del otro grupo se atenúan, así que siempre sabes qué lado está activo.",
+      "context": "p",
+      "hints": {
+        "Split": [
+          "Dividir"
+        ],
+        "View": [
+          "Ver"
+        ],
+        "Compare View (side by side)": [
+          "Vista de comparación (en paralelo)"
+        ]
+      }
+    },
+    {
+      "source": "Moving tabs between groups",
+      "translation": "Mover pestañas entre grupos",
+      "context": "h3"
+    },
+    {
+      "source": "Drag a tab from one group's bar onto the other group to move the document across. A blue <b>insertion caret</b> shows where the tab will land. Dropping a tab anywhere inside a group's editor area also moves it into that group. The document keeps its zoom and scroll position in its new group.",
+      "translation": "Arrastra una pestaña de la barra de un grupo al otro grupo para mover el documento. Un <b>cursor de inserción</b> azul indica dónde caerá la pestaña. Soltar una pestaña en cualquier punto del área del editor de un grupo también la mueve a ese grupo. El documento conserva su zoom y su posición de desplazamiento en el grupo nuevo.",
+      "context": "p"
+    },
+    {
+      "source": "A tab being dragged between editor groups, with the insertion caret",
+      "translation": "Una pestaña arrastrada entre grupos de editores, con el cursor de inserción",
+      "context": "attr:aria-label video"
+    },
+    {
+      "source": "Collapsing, restoring and closing the second group",
+      "translation": "Contraer, restaurar y cerrar el segundo grupo",
+      "context": "h3"
+    },
+    {
+      "source": "The second group's tab bar carries two extra controls on the right:",
+      "translation": "La barra de pestañas del segundo grupo tiene dos controles adicionales a la derecha:",
+      "context": "p"
+    },
+    {
+      "source": "(collapse) hides the group but <b>keeps its tabs</b>. A colour-highlighted <b>&ldquo;Group 2 (N)&rdquo;</b> chip then appears at the right of the primary tab bar - click it (or <b>Split</b> again) to bring the group back at its previous width.",
+      "translation": "(contraer) oculta el grupo pero <b>conserva sus pestañas</b>. Entonces aparece un indicador de color <b>“Grupo 2 (N)”</b> a la derecha de la barra de pestañas principal; haz clic en él (o en <b>Dividir</b> de nuevo) para recuperar el grupo con su ancho anterior.",
+      "context": "li",
+      "hints": {
+        "Split": [
+          "Dividir"
+        ]
+      }
+    },
+    {
+      "source": "(close) closes the group <b>and</b> all its tabs, asking to save any unsaved documents first.",
+      "translation": "(cerrar) cierra el grupo <b>y</b> todas sus pestañas, y antes pide guardar los documentos sin guardar.",
+      "context": "li"
+    },
+    {
+      "source": "Collapsing and restoring the secondary group via its chip and close button",
+      "translation": "Contraer y restaurar el segundo grupo con su indicador y su botón de cerrar",
+      "context": "attr:aria-label video"
+    },
+    {
+      "source": "The chip uses the colours of the active theme, so it fits light, dark and accent themes alike.",
+      "translation": "El indicador usa los colores del tema activo, así que encaja en los temas claros, oscuros y de acento.",
+      "context": "p"
+    },
+    {
+      "source": "Comparing two documents (Sync)",
+      "translation": "Comparar dos documentos (Sincronizar)",
+      "context": "h3"
+    },
+    {
+      "source": "With two documents side by side, the secondary group's <b>Sync</b> button links the views for comparison - for example editing a cover on the left while watching the original on the right. With Sync on:",
+      "translation": "Con dos documentos en paralelo, el botón <b>Sincronizar</b> del segundo grupo enlaza las vistas para compararlas; por ejemplo, para editar una versión a la izquierda mientras ves el original a la derecha. Con Sincronizar activado:",
+      "context": "p",
+      "hints": {
+        "Sync": [
+          "Sincronizar"
+        ]
+      }
+    },
+    {
+      "source": "<b>Scroll and zoom</b> follow the left view, so both stay at the same position and zoom level (use the wheel or the shared scrollbars).",
+      "translation": "El <b>desplazamiento y el zoom</b> siguen a la vista izquierda, así que ambas se mantienen en la misma posición y el mismo nivel de zoom (usa la rueda o las barras de desplazamiento compartidas).",
+      "context": "li"
+    },
+    {
+      "source": "The <b>cursor / marker</b> follows the left view.",
+      "translation": "El <b>cursor y el marcador</b> siguen a la vista izquierda.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Playback</b> plays the left document; both views' cursors run together so you can watch the right scroll along.",
+      "translation": "La <b>Reproducción</b> reproduce el documento de la izquierda; los cursores de ambas vistas avanzan juntos, así que puedes ver cómo se desplaza la derecha.",
+      "context": "li",
+      "hints": {
+        "Playback": [
+          "Reproducción"
+        ]
+      }
+    },
+    {
+      "source": "You edit on the left; the right is a read-only reference. You can still select the right tab to toggle <b>its</b> track and channel visibility, so you can line up individual tracks across the two documents.",
+      "translation": "Editas a la izquierda; la derecha es una referencia de solo lectura. Aun así, puedes seleccionar la pestaña de la derecha para cambiar la visibilidad de <b>sus</b> pistas y canales, de modo que puedas alinear pistas concretas de los dos documentos.",
+      "context": "li"
+    },
+    {
+      "source": "Turning Sync off gives you two independent, fully-editable panes again.",
+      "translation": "Al desactivar Sincronizar vuelves a tener dos paneles independientes y totalmente editables.",
+      "context": "p"
+    },
+    {
+      "source": "Dropping files into a pane",
+      "translation": "Soltar archivos en un panel",
+      "context": "h3"
+    },
+    {
+      "source": "Drag a MIDI file from your file manager onto a specific pane to open it there. While you drag, a card covers the group the file will open in and moves along when you cross to the other one (see <a href=\"supported-files.html#drop\">Opening a file by dropping it</a>).",
+      "translation": "Arrastra un archivo MIDI desde tu explorador de archivos a un panel concreto para abrirlo allí. Mientras arrastras, una tarjeta cubre el grupo en el que se abrirá el archivo y se mueve cuando pasas al otro (consulta <a href=\"supported-files.html#drop\">Abrir un archivo arrastrándolo</a>).",
+      "context": "p"
+    },
+    {
+      "source": "Your session is remembered",
+      "translation": "Tu sesión se recuerda",
+      "context": "h3"
+    },
+    {
+      "source": "When you restart MidiEditor AI - including the restart that applies a <a href=\"themes.html\">theme change</a> or an update - your open tabs, the split layout and the active tab are restored, and the window opens on the monitor and at the position where you closed it. Unsaved documents are offered for saving when you close or restart.",
+      "translation": "Cuando reinicias MidiEditor AI, incluido el reinicio que aplica un <a href=\"themes.html\">cambio de tema</a> o una actualización, se restauran tus pestañas abiertas, la disposición dividida y la pestaña activa, y la ventana se abre en el monitor y en la posición en que la cerraste. Al cerrar o reiniciar se ofrece guardar los documentos sin guardar.",
+      "context": "p"
+    },
+    {
+      "source": "When the editor restarts itself for a theme change or an update, every tab also comes back with its zoom, scroll position and cursor, so you continue exactly where you were. After you quit and start the editor again, the tabs open at the default view.",
+      "translation": "Cuando el editor se reinicia solo por un cambio de tema o una actualización, cada pestaña también vuelve con su zoom, su posición de desplazamiento y su cursor, así que continúas exactamente donde estabas. Si sales y vuelves a iniciar el editor, las pestañas se abren con la vista predeterminada.",
+      "context": "p"
+    },
+    {
+      "source": "Tabs during a live collaboration session",
+      "translation": "Pestañas durante una sesión de colaboración en vivo",
+      "context": "h3"
+    },
+    {
+      "source": "A live <a href=\"collaboration.html\">collaboration</a> session works on a single shared document. While one is running the tabs are locked to the active document, and they unlock again when the session ends.",
+      "translation": "Una sesión de <a href=\"collaboration.html\">colaboración</a> en vivo trabaja con un único documento compartido. Mientras hay una en curso, las pestañas quedan bloqueadas en el documento activo y se desbloquean al terminar la sesión.",
+      "context": "p"
+    }
+  ]
+}

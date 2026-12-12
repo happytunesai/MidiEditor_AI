@@ -10,7 +10,9 @@
  *     mode (no billing switch through a shared file);
  *   - picking a mode that cannot work yet opens Settings instead of switching;
  *   - the billing indicator for every state, with Manage usage where it applies;
- *   - the limit banner offers the API key only when one is stored.
+ *   - the limit banner offers the API key only when one is stored;
+ *   - the status bar animates only while work is in flight: an orange notice
+ *     on an idle panel stays static (MidiPilotStatus).
  * The texts are UiText: the checks read english() (the wording), and one
  * check shows display() goes through the installed translator.
  * Pure Qt Core.
@@ -44,6 +46,9 @@ private slots:
     void bannerActions();
     void bannerTexts();
     void textsDisplayTranslated();
+    void statusKinds();
+    void statusAnimation_data();
+    void statusAnimation();
 };
 
 void TestMidiPilotAuthHelpers::deferReload_data()
@@ -298,6 +303,53 @@ void TestMidiPilotAuthHelpers::textsDisplayTranslated()
     QVERIFY2(shown.contains(manageUsageLink()), qPrintable(shown));
     QCOMPARE(bannerText(ChatGpt::PlanEvent::ReauthRequired).display(),
              ScramblingTranslator::scramble(bannerText(ChatGpt::PlanEvent::ReauthRequired).english()));
+}
+
+void TestMidiPilotAuthHelpers::statusKinds()
+{
+    using MidiPilotStatus::Kind;
+    using MidiPilotStatus::kindFor;
+    QCOMPARE(int(kindFor(QStringLiteral("busy"))), int(Kind::Busy));
+    QCOMPARE(int(kindFor(QStringLiteral("notice"))), int(Kind::Notice));
+    // An orange line that does not say it is work is a notice, never busy.
+    QCOMPARE(int(kindFor(QStringLiteral("orange"))), int(Kind::Notice));
+    QCOMPARE(int(kindFor(QStringLiteral("red"))), int(Kind::Error));
+    QCOMPARE(int(kindFor(QStringLiteral("green"))), int(Kind::Calm));
+    QCOMPARE(int(kindFor(QStringLiteral("gray"))), int(Kind::Calm));
+    QCOMPARE(int(kindFor(QString())), int(Kind::Calm));
+}
+
+void TestMidiPilotAuthHelpers::statusAnimation_data()
+{
+    using MidiPilotStatus::Kind;
+    QTest::addColumn<int>("kind");
+    QTest::addColumn<bool>("agentRunning");
+    QTest::addColumn<bool>("workInFlight");
+    QTest::addColumn<bool>("animates");
+
+    // "Not configured", "Sign in first", ... on an idle panel: readable, static.
+    QTest::newRow("notice, idle") << int(Kind::Notice) << false << false << false;
+    // A refused second submit while a simple request runs keeps that request's animation.
+    QTest::newRow("notice, simple request running") << int(Kind::Notice) << false << true << true;
+    QTest::newRow("notice, agent running") << int(Kind::Notice) << true << true << true;
+    // A busy line starts the animation before the request reaches the client.
+    QTest::newRow("busy, before the request starts") << int(Kind::Busy) << false << false << true;
+    QTest::newRow("busy, agent running") << int(Kind::Busy) << true << true << true;
+    // The green "Step N: OK" flash between agent steps does not freeze the bar.
+    QTest::newRow("step ok, agent running") << int(Kind::Calm) << true << true << true;
+    // The final status of every run (Ready / Error / Stopped) ends the animation.
+    QTest::newRow("ready, idle") << int(Kind::Calm) << false << false << false;
+    QTest::newRow("error, idle") << int(Kind::Error) << false << false << false;
+    QTest::newRow("stopped, idle") << int(Kind::Calm) << false << false << false;
+}
+
+void TestMidiPilotAuthHelpers::statusAnimation()
+{
+    QFETCH(int, kind);
+    QFETCH(bool, agentRunning);
+    QFETCH(bool, workInFlight);
+    QFETCH(bool, animates);
+    QCOMPARE(MidiPilotStatus::animates(MidiPilotStatus::Kind(kind), agentRunning, workInFlight), animates);
 }
 
 QTEST_GUILESS_MAIN(TestMidiPilotAuthHelpers)

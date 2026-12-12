@@ -1,0 +1,328 @@
+{
+  "language": "fr",
+  "page": "editor-groups.html",
+  "segments": [
+    {
+      "source": "Tabs &amp; Editor Groups - MidiEditor AI Manual",
+      "translation": "Onglets et groupes d'éditeurs - Manuel de MidiEditor AI",
+      "context": "title"
+    },
+    {
+      "source": "You can keep several MIDI files open at once as <b>tabs</b> and view two of them <b>side by side</b> in independent <b>editor groups</b>. Each group has its own tab bar, its own set of open documents and its own fully-editable note view.",
+      "translation": "Vous pouvez garder plusieurs fichiers MIDI ouverts en même temps sous forme d'<b>onglets</b> et en afficher deux <b>côte à côte</b> dans des <b>groupes d'éditeurs</b> indépendants. Chaque groupe a sa propre barre d'onglets, son propre ensemble de documents ouverts et sa propre vue des notes, entièrement modifiable.",
+      "context": "p"
+    },
+    {
+      "source": "Two editor groups side by side, each with its own tab bar",
+      "translation": "Deux groupes d'éditeurs côte à côte, chacun avec sa propre barre d'onglets",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Working with tabs",
+      "translation": "Travailler avec les onglets",
+      "context": "h3"
+    },
+    {
+      "source": "<b>File &rarr; New</b> and <b>File &rarr; Open</b> now open each document in its own tab instead of replacing the current one. The tab bar sits directly above the timeline.",
+      "translation": "<b>Fichier &rarr; Nouveau</b> et <b>Fichier &rarr; Ouvrir</b> ouvrent désormais chaque document dans son propre onglet au lieu de remplacer le document actuel. La barre d'onglets se trouve juste au-dessus de la ligne de temps.",
+      "context": "p",
+      "hints": {
+        "File": [
+          "Fichier"
+        ],
+        "New": [
+          "Nouveau"
+        ],
+        "Open": [
+          "Ouvrir"
+        ]
+      }
+    },
+    {
+      "source": "<b>Switch</b> documents by clicking a tab.",
+      "translation": "<b>Changez</b> de document en cliquant sur un onglet.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Close</b> a tab with its <b>&#x2715;</b> button. If the document has unsaved changes you are asked to save first.",
+      "translation": "<b>Fermer</b> un onglet avec son bouton <b>&#x2715;</b>. Si le document contient des modifications non enregistrées, on vous propose d'abord de l'enregistrer.",
+      "context": "li",
+      "hints": {
+        "Close": [
+          "Fermer"
+        ]
+      }
+    },
+    {
+      "source": "<b>Reorder</b> tabs by dragging them along the bar.",
+      "translation": "<b>Réorganisez</b> les onglets en les faisant glisser le long de la barre.",
+      "context": "li"
+    },
+    {
+      "source": "<b>New tab</b> with the <b>+</b> button at the left of the bar.",
+      "translation": "<b>Nouvel onglet</b> avec le bouton <b>+</b> à gauche de la barre.",
+      "context": "li"
+    },
+    {
+      "source": "Each document keeps its <b>own</b> selection, track/channel visibility, zoom and scroll position, so switching tabs never disturbs another document's view - a tab comes back exactly where you left it.",
+      "translation": "Chaque document garde <b>sa propre</b> sélection, sa propre visibilité des pistes et des canaux, son zoom et sa position de défilement. Changer d'onglet ne perturbe donc jamais la vue d'un autre document&nbsp;: un onglet réapparaît exactement comme vous l'avez laissé.",
+      "context": "li"
+    },
+    {
+      "source": "When you quit, all unsaved tabs (in <em>both</em> groups) are listed for saving - nothing is discarded silently.",
+      "translation": "Quand vous quittez, tous les onglets non enregistrés (des <em>deux</em> groupes) sont listés pour être enregistrés - rien n'est rejeté en silence.",
+      "context": "p"
+    },
+    {
+      "source": "MidiPilot and tabs",
+      "translation": "MidiPilot et les onglets",
+      "context": "h3"
+    },
+    {
+      "source": "When <a href=\"midipilot.html\">MidiPilot</a> edits a file, the result is applied to the document you started it on. You can switch to another tab while it works - the edit still lands on the original document, on the tracks and selection it was reasoning about. Only when you explicitly ask the agent to work on another open tab does it switch documents: the chat announces the switch, the visible tab stays put, and from then on its edits (and their undo steps) land in that document.",
+      "translation": "Quand <a href=\"midipilot.html\">MidiPilot</a> modifie un fichier, le résultat est appliqué au document sur lequel vous l'avez lancé. Vous pouvez passer à un autre onglet pendant qu'il travaille&nbsp;: la modification arrive quand même dans le document d'origine, sur les pistes et la sélection qu'il avait en vue. L'agent ne change de document que si vous lui demandez explicitement de travailler sur un autre onglet ouvert&nbsp;: le chat annonce le changement, l'onglet visible ne bouge pas, et à partir de là ses modifications (et leurs étapes d'annulation) arrivent dans ce document.",
+      "context": "p"
+    },
+    {
+      "source": "The tab tools",
+      "translation": "Les outils d'onglets",
+      "context": "h3"
+    },
+    {
+      "source": "In the default two-row toolbar a small <b>tab-tools row</b> appears under the standard <i>New / Open / Save / Undo / Redo</i> buttons:",
+      "translation": "Dans la barre d'outils à deux rangées par défaut, une petite <b>rangée d'outils d'onglets</b> apparaît sous les boutons standard <i>Nouveau / Ouvrir / Enregistrer / Annuler / Rétablir</i>&nbsp;:",
+      "context": "p"
+    },
+    {
+      "source": "Tab-tools row: New Tab, Split, Clone",
+      "translation": "Rangée d'outils d'onglets : Nouvel onglet, Séparer, Cloner",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "New Tab",
+      "translation": "Nouvel onglet",
+      "context": "td>b",
+      "hints": {
+        "New Tab": [
+          "Nouvel onglet"
+        ]
+      }
+    },
+    {
+      "source": "Opens a new, empty document in a tab in the focused group.",
+      "translation": "Ouvre un nouveau document vide dans un onglet du groupe actif.",
+      "context": "td"
+    },
+    {
+      "source": "Split",
+      "translation": "Séparer",
+      "context": "td>b",
+      "hints": {
+        "Split": [
+          "Séparer"
+        ]
+      }
+    },
+    {
+      "source": "Creates the second editor group (and toggles it - see below).",
+      "translation": "Crée le deuxième groupe d'éditeurs (et l'affiche ou le masque - voir plus bas).",
+      "context": "td"
+    },
+    {
+      "source": "Clone",
+      "translation": "Cloner",
+      "context": "td>b",
+      "hints": {
+        "Clone": [
+          "Cloner"
+        ]
+      }
+    },
+    {
+      "source": "Duplicates the current document into a new, unsaved &ldquo;<i>&lt;name&gt;</i> (copy)&rdquo; tab so you can experiment without touching the original.",
+      "translation": "Duplique le document actuel dans un nouvel onglet non enregistré «&nbsp;<i>&lt;nom&gt;</i> (copie)&nbsp;» pour que vous puissiez essayer des choses sans toucher à l'original.",
+      "context": "td"
+    },
+    {
+      "source": "Close All Tabs",
+      "translation": "Fermer tous les onglets",
+      "context": "td>b",
+      "hints": {
+        "Close All Tabs": [
+          "Fermer tous les onglets"
+        ]
+      }
+    },
+    {
+      "source": "Closes every tab in both groups - with a save prompt for each unsaved document - and starts fresh with a single empty document.",
+      "translation": "Ferme tous les onglets des deux groupes - avec une demande d'enregistrement pour chaque document non enregistré - et repart d'un seul document vide.",
+      "context": "td"
+    },
+    {
+      "source": "<b>Clone</b> in action:",
+      "translation": "<b>Cloner</b> en action&nbsp;:",
+      "context": "p",
+      "hints": {
+        "Clone": [
+          "Cloner"
+        ]
+      }
+    },
+    {
+      "source": "Cloning the current document into a new (copy) tab",
+      "translation": "Clonage du document actuel dans un nouvel onglet (copie)",
+      "context": "attr:aria-label video"
+    },
+    {
+      "source": "Splitting into two editor groups",
+      "translation": "Séparer en deux groupes d'éditeurs",
+      "context": "h3"
+    },
+    {
+      "source": "Press <b>Split</b> (or <b>View &rarr; Compare View (side by side)</b>) to open a second group beside the first. The selected tab moves over into the new group, and both groups become independent, fully editable panes. The <b>focused</b> pane is the one you last clicked: the side panels, tools, selection, zoom, scrolling and the playback cursor all follow it, so the shared scrollbars move whichever side you are working in. The focused group's tabs stay fully lit while the other group's tabs dim, so you can always tell which side is active.",
+      "translation": "Cliquez sur <b>Séparer</b> (ou sur <b>Affichage &rarr; Vue comparative (côte à côte)</b>) pour ouvrir un deuxième groupe à côté du premier. L'onglet sélectionné passe dans le nouveau groupe, et les deux groupes deviennent des volets indépendants, entièrement modifiables. Le volet <b>actif</b> est celui sur lequel vous avez cliqué en dernier&nbsp;: les panneaux latéraux, les outils, la sélection, le zoom, le défilement et le curseur de lecture le suivent, si bien que les barres de défilement partagées bougent du côté où vous travaillez. Les onglets du groupe actif restent en pleine luminosité pendant que ceux de l'autre groupe sont atténués, ce qui permet de voir à tout moment quel côté est actif.",
+      "context": "p",
+      "hints": {
+        "Split": [
+          "Séparer"
+        ],
+        "View": [
+          "Affichage"
+        ],
+        "Compare View (side by side)": [
+          "Vue comparative (côte à côte)"
+        ]
+      }
+    },
+    {
+      "source": "Moving tabs between groups",
+      "translation": "Déplacer des onglets entre les groupes",
+      "context": "h3"
+    },
+    {
+      "source": "Drag a tab from one group's bar onto the other group to move the document across. A blue <b>insertion caret</b> shows where the tab will land. Dropping a tab anywhere inside a group's editor area also moves it into that group. The document keeps its zoom and scroll position in its new group.",
+      "translation": "Faites glisser un onglet de la barre d'un groupe vers l'autre groupe pour y déplacer le document. Un <b>repère d'insertion</b> bleu indique où l'onglet va se placer. Déposer un onglet n'importe où dans la zone d'édition d'un groupe le déplace aussi dans ce groupe. Le document garde son zoom et sa position de défilement dans son nouveau groupe.",
+      "context": "p"
+    },
+    {
+      "source": "A tab being dragged between editor groups, with the insertion caret",
+      "translation": "Un onglet que l'on fait glisser entre deux groupes d'éditeurs, avec le repère d'insertion",
+      "context": "attr:aria-label video"
+    },
+    {
+      "source": "Collapsing, restoring and closing the second group",
+      "translation": "Réduire, restaurer et fermer le deuxième groupe",
+      "context": "h3"
+    },
+    {
+      "source": "The second group's tab bar carries two extra controls on the right:",
+      "translation": "La barre d'onglets du deuxième groupe comporte deux commandes supplémentaires à droite&nbsp;:",
+      "context": "p"
+    },
+    {
+      "source": "(collapse) hides the group but <b>keeps its tabs</b>. A colour-highlighted <b>&ldquo;Group 2 (N)&rdquo;</b> chip then appears at the right of the primary tab bar - click it (or <b>Split</b> again) to bring the group back at its previous width.",
+      "translation": "(réduire) masque le groupe mais <b>garde ses onglets</b>. Une pastille colorée <b>«&nbsp;Groupe 2 (N)&nbsp;»</b> apparaît alors à droite de la barre d'onglets principale&nbsp;: cliquez dessus (ou de nouveau sur <b>Séparer</b>) pour rétablir le groupe à sa largeur précédente.",
+      "context": "li",
+      "hints": {
+        "Split": [
+          "Séparer"
+        ]
+      }
+    },
+    {
+      "source": "(close) closes the group <b>and</b> all its tabs, asking to save any unsaved documents first.",
+      "translation": "(fermer) ferme le groupe <b>et</b> tous ses onglets, en proposant d'abord d'enregistrer les documents non enregistrés.",
+      "context": "li"
+    },
+    {
+      "source": "Collapsing and restoring the secondary group via its chip and close button",
+      "translation": "Réduction et restauration du deuxième groupe avec sa pastille et son bouton de fermeture",
+      "context": "attr:aria-label video"
+    },
+    {
+      "source": "The chip uses the colours of the active theme, so it fits light, dark and accent themes alike.",
+      "translation": "La pastille reprend les couleurs du thème actif&nbsp;; elle s'accorde donc aux thèmes clairs, sombres et colorés.",
+      "context": "p"
+    },
+    {
+      "source": "Comparing two documents (Sync)",
+      "translation": "Comparer deux documents (synchronisation)",
+      "context": "h3"
+    },
+    {
+      "source": "With two documents side by side, the secondary group's <b>Sync</b> button links the views for comparison - for example editing a cover on the left while watching the original on the right. With Sync on:",
+      "translation": "Avec deux documents côte à côte, le bouton <b>Synchroniser</b> du deuxième groupe relie les deux vues pour la comparaison - par exemple pour modifier une reprise à gauche tout en regardant l'original à droite. Avec la synchronisation activée&nbsp;:",
+      "context": "p",
+      "hints": {
+        "Sync": [
+          "Synchroniser"
+        ]
+      }
+    },
+    {
+      "source": "<b>Scroll and zoom</b> follow the left view, so both stay at the same position and zoom level (use the wheel or the shared scrollbars).",
+      "translation": "Le <b>défilement et le zoom</b> suivent la vue de gauche&nbsp;: les deux restent à la même position et au même niveau de zoom (utilisez la molette ou les barres de défilement partagées).",
+      "context": "li"
+    },
+    {
+      "source": "The <b>cursor / marker</b> follows the left view.",
+      "translation": "Le <b>curseur / marqueur</b> suit la vue de gauche.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Playback</b> plays the left document; both views' cursors run together so you can watch the right scroll along.",
+      "translation": "La <b>lecture</b> joue le document de gauche&nbsp;; les curseurs des deux vues avancent ensemble, et vous pouvez regarder celle de droite défiler.",
+      "context": "li",
+      "hints": {
+        "Playback": [
+          "Lecture"
+        ]
+      }
+    },
+    {
+      "source": "You edit on the left; the right is a read-only reference. You can still select the right tab to toggle <b>its</b> track and channel visibility, so you can line up individual tracks across the two documents.",
+      "translation": "Vous modifiez à gauche&nbsp;; la vue de droite est une référence en lecture seule. Vous pouvez quand même sélectionner l'onglet de droite pour afficher ou masquer <b>ses</b> pistes et canaux, afin d'aligner des pistes précises entre les deux documents.",
+      "context": "li"
+    },
+    {
+      "source": "Turning Sync off gives you two independent, fully-editable panes again.",
+      "translation": "Désactiver la synchronisation vous redonne deux volets indépendants, entièrement modifiables.",
+      "context": "p"
+    },
+    {
+      "source": "Dropping files into a pane",
+      "translation": "Déposer des fichiers dans un volet",
+      "context": "h3"
+    },
+    {
+      "source": "Drag a MIDI file from your file manager onto a specific pane to open it there. While you drag, a card covers the group the file will open in and moves along when you cross to the other one (see <a href=\"supported-files.html#drop\">Opening a file by dropping it</a>).",
+      "translation": "Faites glisser un fichier MIDI depuis votre gestionnaire de fichiers vers un volet précis pour l'y ouvrir. Pendant le glissement, une carte recouvre le groupe dans lequel le fichier va s'ouvrir et se déplace quand vous passez à l'autre (voir <a href=\"supported-files.html#drop\">Ouvrir un fichier en le déposant</a>).",
+      "context": "p"
+    },
+    {
+      "source": "Your session is remembered",
+      "translation": "Votre session est mémorisée",
+      "context": "h3"
+    },
+    {
+      "source": "When you restart MidiEditor AI - including the restart that applies a <a href=\"themes.html\">theme change</a> or an update - your open tabs, the split layout and the active tab are restored, and the window opens on the monitor and at the position where you closed it. Unsaved documents are offered for saving when you close or restart.",
+      "translation": "Quand vous redémarrez MidiEditor AI - y compris pour appliquer un <a href=\"themes.html\">changement de thème</a> ou une mise à jour - vos onglets ouverts, la disposition des groupes et l'onglet actif sont restaurés, et la fenêtre s'ouvre sur l'écran et à la position où vous l'aviez fermée. Les documents non enregistrés vous sont proposés à l'enregistrement quand vous fermez ou redémarrez.",
+      "context": "p"
+    },
+    {
+      "source": "When the editor restarts itself for a theme change or an update, every tab also comes back with its zoom, scroll position and cursor, so you continue exactly where you were. After you quit and start the editor again, the tabs open at the default view.",
+      "translation": "Quand l'éditeur redémarre de lui-même pour un changement de thème ou une mise à jour, chaque onglet revient aussi avec son zoom, sa position de défilement et son curseur&nbsp;: vous reprenez exactement là où vous en étiez. Après avoir quitté puis relancé l'éditeur, les onglets s'ouvrent avec la vue par défaut.",
+      "context": "p"
+    },
+    {
+      "source": "Tabs during a live collaboration session",
+      "translation": "Onglets pendant une session de collaboration en direct",
+      "context": "h3"
+    },
+    {
+      "source": "A live <a href=\"collaboration.html\">collaboration</a> session works on a single shared document. While one is running the tabs are locked to the active document, and they unlock again when the session ends.",
+      "translation": "Une <a href=\"collaboration.html\">collaboration</a> en direct travaille sur un seul document partagé. Tant qu'elle est en cours, les onglets sont verrouillés sur le document actif&nbsp;; ils se déverrouillent à la fin de la session.",
+      "context": "p"
+    }
+  ]
+}

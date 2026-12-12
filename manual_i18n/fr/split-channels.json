@@ -1,0 +1,321 @@
+{
+  "language": "fr",
+  "page": "split-channels.html",
+  "segments": [
+    {
+      "source": "Split Channels to Tracks | MidiEditor AI Manual",
+      "translation": "Répartir les canaux en pistes | Manuel de MidiEditor AI",
+      "context": "title"
+    },
+    {
+      "source": "The <b>Split Channels to Tracks</b> tool converts a single-track multi-channel MIDI file (Format&nbsp;0) into one track per channel (Format&nbsp;1 style). This is essential for working with GM MIDI files downloaded from the internet, where all instruments are crammed into a single track - making it impossible to hide, solo, recolor, or edit individual instrument parts.",
+      "translation": "L'outil <b>Répartir les canaux en pistes</b> convertit un fichier MIDI multicanal à une seule piste (Format&nbsp;0) en une piste par canal (style Format&nbsp;1). C'est indispensable pour travailler avec des fichiers MIDI GM téléchargés sur Internet, où tous les instruments sont entassés dans une seule piste - ce qui empêche de masquer, de mettre en solo, de recolorer ou de modifier les parties instrumentales individuelles.",
+      "context": "p",
+      "hints": {
+        "Split Channels to Tracks": [
+          "Répartir les canaux en pistes"
+        ]
+      }
+    },
+    {
+      "source": "&#x1F4A1; <b>Find it in:</b> Toolbar button <img src=\"tools/channel_split_28.png\" alt=\"Split\" style=\"height:1.1em;vertical-align:middle;\"> or menu <b>Tools &rarr; Split Channels to Tracks</b> &nbsp;|&nbsp; Shortcut: <b>Ctrl+Shift+E</b>",
+      "translation": "&#x1F4A1; <b>Où le trouver&nbsp;:</b> bouton de la barre d'outils <img src=\"tools/channel_split_28.png\" alt=\"Split\" style=\"height:1.1em;vertical-align:middle;\"> ou menu <b>Outils &rarr; Répartir les canaux en pistes</b> &nbsp;|&nbsp; Raccourci&nbsp;: <b>Ctrl+Maj+E</b>",
+      "context": "p",
+      "hints": {
+        "Tools": [
+          "Outils"
+        ],
+        "Split Channels to Tracks": [
+          "Répartir les canaux en pistes"
+        ]
+      }
+    },
+    {
+      "source": "Select the source track (the current edit track), then run the tool. It scans all 16 MIDI channels, identifies which channels have events on that track, and creates a separate track for each active channel. Track names are automatically derived from GM Program Change events.",
+      "translation": "Choisissez la piste source (la piste d'édition actuelle), puis lancez l'outil. Il parcourt les 16 canaux MIDI, identifie quels canaux ont des événements sur cette piste et crée une piste distincte pour chaque canal actif. Les noms de piste sont déduits automatiquement des événements de changement de programme GM.",
+      "context": "p"
+    },
+    {
+      "source": "1&#xFE0F;&#x20E3; Analyze",
+      "translation": "1&#xFE0F;&#x20E3; Analyse",
+      "context": "h4"
+    },
+    {
+      "source": "Scans channels 0-15 for events on the source track. Counts notes and reads the first Program Change to identify the instrument.",
+      "translation": "Parcourt les canaux 0 à 15 à la recherche d'événements sur la piste source. Compte les notes et lit le premier changement de programme pour identifier l'instrument.",
+      "context": "p"
+    },
+    {
+      "source": "2&#xFE0F;&#x20E3; Preview",
+      "translation": "2&#xFE0F;&#x20E3; Aperçu",
+      "context": "h4"
+    },
+    {
+      "source": "Shows a dialog with a table of all active channels, their program numbers, GM instrument names, and note counts.",
+      "translation": "Affiche une boîte de dialogue avec un tableau de tous les canaux actifs, leurs numéros de programme, les noms d'instruments GM et le nombre de notes.",
+      "context": "p"
+    },
+    {
+      "source": "3&#xFE0F;&#x20E3; Split",
+      "translation": "3&#xFE0F;&#x20E3; Répartition",
+      "context": "h4"
+    },
+    {
+      "source": "Creates a new track for each channel and moves all events from the source track to their corresponding channel track.",
+      "translation": "Crée une nouvelle piste pour chaque canal et déplace tous les événements de la piste source vers la piste du canal correspondant.",
+      "context": "p"
+    },
+    {
+      "source": "4&#xFE0F;&#x20E3; Clean up",
+      "translation": "4&#xFE0F;&#x20E3; Nettoyage",
+      "context": "h4"
+    },
+    {
+      "source": "Optionally removes the now-empty source track. The entire operation is a single undo action (Ctrl+Z).",
+      "translation": "Supprime en option la piste source désormais vide. L'ensemble de l'opération forme une seule action d'annulation (Ctrl+Z).",
+      "context": "p"
+    },
+    {
+      "source": "The Split Dialog",
+      "translation": "La boîte de dialogue de répartition",
+      "context": "h2"
+    },
+    {
+      "source": "Split Channels to Tracks dialog",
+      "translation": "Boîte de dialogue Répartir les canaux en pistes",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "The Split Channels dialog showing a preview of all active channels with instrument names",
+      "translation": "La boîte de dialogue Répartir les canaux montrant un aperçu de tous les canaux actifs avec les noms d'instruments",
+      "context": "p"
+    },
+    {
+      "source": "The dialog shows:",
+      "translation": "La boîte de dialogue montre&nbsp;:",
+      "context": "p"
+    },
+    {
+      "source": "<b>Channel</b> - MIDI channel number (0-15)",
+      "translation": "<b>Canal</b> - numéro du canal MIDI (0 à 15)",
+      "context": "li",
+      "hints": {
+        "Channel": [
+          "Can.",
+          "Canal"
+        ]
+      }
+    },
+    {
+      "source": "<b>Program</b> - GM program number, or \"Drums\" for channel 9",
+      "translation": "<b>Programme</b> - numéro de programme GM, ou &laquo;&nbsp;Batterie&nbsp;&raquo; pour le canal 9",
+      "context": "li",
+      "hints": {
+        "Program": [
+          "Prog.",
+          "Programme"
+        ]
+      }
+    },
+    {
+      "source": "<b>Track Name</b> - Auto-detected instrument name from the GM program table",
+      "translation": "<b>Nom de piste</b> - nom d'instrument détecté automatiquement d'après la table des programmes GM",
+      "context": "li",
+      "hints": {
+        "Track Name": [
+          "Nom de piste"
+        ]
+      }
+    },
+    {
+      "source": "<b>Notes</b> - Number of note events on that channel",
+      "translation": "<b>Notes</b> - nombre d'événements de note sur ce canal",
+      "context": "li",
+      "hints": {
+        "Notes": [
+          "Notes"
+        ]
+      }
+    },
+    {
+      "source": "Options",
+      "translation": "Options",
+      "context": "h3"
+    },
+    {
+      "source": "Default",
+      "translation": "Par défaut",
+      "context": "th"
+    },
+    {
+      "source": "Keep Channel 9 (Drums) on original track",
+      "translation": "Garder le canal 9 (batterie) sur la piste d'origine",
+      "context": "td>b",
+      "hints": {
+        "Keep Channel 9 (Drums) on original track": [
+          "Garder le canal 9 (batterie) sur la piste d'origine"
+        ]
+      }
+    },
+    {
+      "source": "Unchecked",
+      "translation": "Décoché",
+      "context": "td"
+    },
+    {
+      "source": "When checked, drum events stay on the source track instead of getting their own track. Useful if you want to keep drums with meta events.",
+      "translation": "Si cette case est cochée, les événements de batterie restent sur la piste source au lieu d'avoir leur propre piste. Utile si vous voulez garder la batterie avec les événements méta.",
+      "context": "td"
+    },
+    {
+      "source": "Remove empty source track after split",
+      "translation": "Supprimer la piste source vide après la répartition",
+      "context": "td>b",
+      "hints": {
+        "Remove empty source track after split": [
+          "Supprimer la piste source vide après la répartition"
+        ]
+      }
+    },
+    {
+      "source": "Checked",
+      "translation": "Coché",
+      "context": "td"
+    },
+    {
+      "source": "Deletes the original track if no events remain on it after the split. Source tracks with meta events (tempo, time signature) are preserved automatically.",
+      "translation": "Supprime la piste d'origine s'il n'y reste aucun événement après la répartition. Les pistes sources qui contiennent des événements méta (tempo, signature rythmique) sont conservées automatiquement.",
+      "context": "td"
+    },
+    {
+      "source": "Insert after source track",
+      "translation": "Insérer après la piste source",
+      "context": "td>b",
+      "hints": {
+        "Insert after source track": [
+          "Insérer après la piste source"
+        ]
+      }
+    },
+    {
+      "source": "Selected",
+      "translation": "Sélectionné",
+      "context": "td"
+    },
+    {
+      "source": "New tracks are inserted immediately after the source track in the track list.",
+      "translation": "Les nouvelles pistes sont insérées juste après la piste source dans la liste des pistes.",
+      "context": "td"
+    },
+    {
+      "source": "Insert at end of track list",
+      "translation": "Insérer à la fin de la liste des pistes",
+      "context": "td>b",
+      "hints": {
+        "Insert at end of track list": [
+          "Insérer à la fin de la liste des pistes"
+        ]
+      }
+    },
+    {
+      "source": "New tracks are appended at the bottom of the track list.",
+      "translation": "Les nouvelles pistes sont ajoutées en bas de la liste des pistes.",
+      "context": "td"
+    },
+    {
+      "source": "Result",
+      "translation": "Résultat",
+      "context": "h2"
+    },
+    {
+      "source": "Split Channels in action",
+      "translation": "Répartition des canaux en action",
+      "context": "attr:aria-label video, attr:alt img"
+    },
+    {
+      "source": "Splitting a single-track GM file into separate instrument tracks",
+      "translation": "Répartition d'un fichier GM à une seule piste en pistes d'instruments distinctes",
+      "context": "p"
+    },
+    {
+      "source": "After splitting, each instrument gets its own track with a descriptive name (e.g., \"Synth Bass 1\", \"Vibraphone\", \"Drums\"). You can now hide, solo, mute, recolor, and edit each instrument independently.",
+      "translation": "Après la répartition, chaque instrument a sa propre piste avec un nom descriptif (p. ex. &laquo;&nbsp;Synth Bass 1&nbsp;&raquo;, &laquo;&nbsp;Vibraphone&nbsp;&raquo;, &laquo;&nbsp;Drums&nbsp;&raquo;). Vous pouvez maintenant masquer, mettre en solo, couper, recolorer et modifier chaque instrument indépendamment.",
+      "context": "p"
+    },
+    {
+      "source": "Automatic Track Naming",
+      "translation": "Nommage automatique des pistes",
+      "context": "h2"
+    },
+    {
+      "source": "Track names are determined automatically based on:",
+      "translation": "Les noms de piste sont déterminés automatiquement d'après&nbsp;:",
+      "context": "p"
+    },
+    {
+      "source": "Channel",
+      "translation": "Canal",
+      "context": "th"
+    },
+    {
+      "source": "Naming Strategy",
+      "translation": "Stratégie de nommage",
+      "context": "th"
+    },
+    {
+      "source": "Channel 9",
+      "translation": "Canal 9",
+      "context": "td"
+    },
+    {
+      "source": "Always named <b>\"Drums\"</b>",
+      "translation": "Toujours nommé <b>&laquo;&nbsp;Drums&nbsp;&raquo;</b>",
+      "context": "td"
+    },
+    {
+      "source": "Channels with Program Change",
+      "translation": "Canaux avec changement de programme",
+      "context": "td"
+    },
+    {
+      "source": "Named using the <b>GM instrument table</b> (e.g., program 38 &rarr; \"Synth Bass 1\")",
+      "translation": "Nommés d'après la <b>table des instruments GM</b> (p. ex. programme 38 &rarr; &laquo;&nbsp;Synth Bass 1&nbsp;&raquo;)",
+      "context": "td"
+    },
+    {
+      "source": "Channels without Program Change",
+      "translation": "Canaux sans changement de programme",
+      "context": "td"
+    },
+    {
+      "source": "Named <b>\"Channel N\"</b> (fallback)",
+      "translation": "Nommés <b>&laquo;&nbsp;Channel N&nbsp;&raquo;</b> (repli)",
+      "context": "td"
+    },
+    {
+      "source": "<b>Undo:</b> The entire split is a single undo action - press <b>Ctrl+Z</b> to revert everything.",
+      "translation": "<b>Annulation&nbsp;:</b> la répartition entière est une seule action d'annulation - appuyez sur <b>Ctrl+Z</b> pour tout annuler.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Source track selection:</b> The tool operates on the <b>current edit track</b> (shown in the \"Add new events to...\" dropdown at the bottom of the editor).",
+      "translation": "<b>Choix de la piste source&nbsp;:</b> l'outil agit sur la <b>piste d'édition actuelle</b> (indiquée dans la liste déroulante &laquo;&nbsp;Ajouter les nouveaux événements à&nbsp;&raquo; en bas de l'éditeur).",
+      "context": "li"
+    },
+    {
+      "source": "<b>Multiple tracks:</b> If your file already has multiple tracks, run the tool on each one separately.",
+      "translation": "<b>Plusieurs pistes&nbsp;:</b> si votre fichier a déjà plusieurs pistes, lancez l'outil séparément sur chacune.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Meta events:</b> Tempo and time signature events live on the meta channel - the source track is preserved if it still contains meta events, even with \"Remove empty source track\" checked.",
+      "translation": "<b>Événements méta&nbsp;:</b> les événements de tempo et de signature rythmique vivent sur le canal méta - la piste source est conservée si elle contient encore des événements méta, même avec &laquo;&nbsp;Supprimer la piste source vide&nbsp;&raquo; coché.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Works great with Fix X|V:</b> After splitting, you can use <a href=\"ffxiv-channel-fixer.html\">Fix X|V Channels</a> to set up the FFXIV channel mapping for each track.",
+      "translation": "<b>Fonctionne très bien avec Corriger X|V&nbsp;:</b> après la répartition, vous pouvez utiliser <a href=\"ffxiv-channel-fixer.html\">Corriger les canaux X|V</a> pour mettre en place l'affectation des canaux FFXIV de chaque piste.",
+      "context": "li"
+    }
+  ]
+}

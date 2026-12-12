@@ -15223,7 +15223,29 @@ the feature (no RS256 verifier).
   places (about 15 MB, and a second set of plugins next to the exe), or keep it as the way back to the
   FFmpeg decoder (`QT_MEDIA_BACKEND=ffmpeg`).
 
-**Phase 54: Languages for the interface (planned for 3.x; issue #20, 2026-12-01)**
+**3.1.0 - SHIPPED 2026-12-12 - Interface Languages, Hugging Face & Tasks**
+* Phase 54: the interface in other languages - German, Spanish, French and Simplified Chinese as downloads
+  from the release page (Settings > Appearance > Languages...), English built in. The display bridge keeps
+  everything the AI, files, peers and MCP clients get in English.
+* The website and the manual in German, Spanish and French: the English pages in `manual/` stay the only
+  source, the language pages are built at deployment from the catalogs in `manual_i18n/`
+  (`scripts/manual_i18n.py`: extract, check, build), with a language list in the navigation. Machine
+  translations with a notice and a link to the English page; the changelog and the manual the AI looks
+  things up in stay English. Simplified Chinese is prepared (empty catalogs) for contributors.
+* Phase 55: Hugging Face as a MidiPilot provider of its own; its token can go with the MIDI models' runs.
+* Phase 56: tasks - standing instructions the user chooses, also for MCP clients (`get_task_instructions`);
+  the built-in task FFXIV Octet; `clone_document` for MidiPilot's agent and MCP clients.
+* Fixes for defects of 3.0.0: the Transcribe model without a saved choice (MODEL-SEL-001), chat messages with
+  the word "Thinking", a stopped Agent run shown as an error, the hat for two
+  peers of the same name, the build without the FluidSynth SDK.
+* Reviews before the release (records in 03_bugs.md): REV-I18N (the map of all source texts), LIVE-310 (the
+  live test in four languages) and REV310 (the whole branch).
+* Open after 3.1, not scheduled: Simplified Chinese is at 3453 of 4798 texts; Spanish and French are
+  machine-made and wait for a native reader; a Song Plan tab title is stored in the interface language;
+  the website's language pages are machine-made too and wait for native readers, and the texts its inline
+  scripts show (the chat demo of the landing page, the copy buttons) are English on every language page.
+
+**Phase 54: Languages for the interface (3.1.0; issue #20, 2026-12-01)**
 * Asked for with a complete Simplified Chinese translation of 2.5.4 on offer. Decision: Qt's own translation
   system, no placeholder or JSON layer - about 4100 texts already go through `tr()`, around 160 are still
   hard-coded. `lupdate` on the 3.0.0 sources gives 3737 source texts in 117 contexts, 36 with plural forms,
@@ -15301,7 +15323,7 @@ the feature (no RS256 verifier).
   6. Translations against the frozen catalog: German complete; Simplified Chinese from pull request 21
      brought to the catalog, texts that changed listed for its author; Spanish and French if the effort
      allows, marked as machine-made and unreviewed. A glossary of fixed terms per language first.
-  7. Owner's live test, then the release steps of 3.1.0.
+  7. Live test (LIVE-310), the branch review (REV310), then the release steps of 3.1.0.
 
 **Phase 55: Hugging Face as a provider of its own (3.1.0, built 2026-12-05)**
 * Until now a "Custom" endpoint. The editor already uses Hugging Face for the MIDI models, so one token entry

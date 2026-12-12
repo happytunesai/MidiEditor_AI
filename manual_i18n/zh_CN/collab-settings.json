@@ -1,0 +1,241 @@
+{
+  "language": "zh_CN",
+  "page": "collab-settings.html",
+  "segments": [
+    {
+      "source": "Collaboration Settings | MidiEditor AI Manual",
+      "translation": "",
+      "context": "title"
+    },
+    {
+      "source": "Reference for every toggle on the Collaboration settings tab: identity, hosting safety, WAN rendezvous, Discord webhook, logging.",
+      "translation": "",
+      "context": "meta:description"
+    },
+    {
+      "source": "&#x2699;&#xFE0F; Collaboration Settings",
+      "translation": "",
+      "context": "h1"
+    },
+    {
+      "source": "Reference for every toggle on the <em>Edit &rarr; Settings &rarr; Collaboration</em> tab. Defaults are chosen so an unconfigured editor never touches the network: enable Collab on a per-feature basis as needed.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "MidiEditor Settings dialog open on the Collaboration tab",
+      "translation": "",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "The complete Collaboration tab - identity at the top, then hosting safety, WAN rendezvous, Discord webhook, and logging.",
+      "translation": "",
+      "context": "div"
+    },
+    {
+      "source": "Identity",
+      "translation": "",
+      "context": "h2"
+    },
+    {
+      "source": "Display name",
+      "translation": "",
+      "context": "h4"
+    },
+    {
+      "source": "The name shown to peers in Live sessions and in the History tab. No uniqueness check - pick whatever you want.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "<b>Default:</b> system username. <b>Storage:</b> local QSettings only.",
+      "translation": "",
+      "context": "div"
+    },
+    {
+      "source": "The machine UUID is derived once and stored next to the settings; it's not user-editable (it's there to let multiple PCs with the same display name still get distinct authorship in history).",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Hosting safety",
+      "translation": "",
+      "context": "h2"
+    },
+    {
+      "source": "Work on a copy when hosting",
+      "translation": "",
+      "context": "h4"
+    },
+    {
+      "source": "When checked, starting a Live session saves <code>&lt;name&gt;_shared.mid</code> in <code>Documents/MidiEditor_AI/shared</code> and switches the editor to that copy. Your original file stays untouched on disk.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "<b>Default:</b> ON. <b>Recommended:</b> leave it on. Originals are precious; a copy is cheap.",
+      "translation": "",
+      "context": "div"
+    },
+    {
+      "source": "A note on non-MIDI source files: when you host on a Guitar Pro (<code>.gp3</code>/<code>.gp4</code>/<code>.gp5</code>/&hellip;), MML, MusicXML, or MuseScore file, the shared copy is written as <code>&lt;name&gt;_shared.mid</code> - MidiEditor's editor works on a MIDI representation internally, and saving to disk always produces MIDI bytes regardless of the source extension. Your original on disk stays in its native format, untouched.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "WAN Rendezvous",
+      "translation": "",
+      "context": "h2"
+    },
+    {
+      "source": "Rendezvous URL",
+      "translation": "",
+      "context": "h4"
+    },
+    {
+      "source": "Where MidiEditor posts the offer SDP and polls for the answer SDP during WAN handshake.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "<b>Default:</b> Happy Tunes shared endpoint (rate-limited). <b>Self-host:</b> see <a href=\"collab-cloudflare.html\">the Cloudflare walkthrough</a>.",
+      "translation": "",
+      "context": "div"
+    },
+    {
+      "source": "Test connection",
+      "translation": "",
+      "context": "h4"
+    },
+    {
+      "source": "Two-stage diagnostic: pre-flight <code>GET /health</code> against the URL, then an in-process two-transport DTLS handshake (host candidates only, no STUN). Reports a quality grade.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "<b>When to run:</b> after changing the URL, when sessions fail to connect.",
+      "translation": "",
+      "context": "div"
+    },
+    {
+      "source": "Connection Test in action - pre-flight <code>/health</code>, rendezvous round-trip, DTLS loopback, quality grade reported. The full sequence runs in under 6 seconds when the network is healthy.",
+      "translation": "",
+      "context": "div"
+    },
+    {
+      "source": "ICE gathering timeout",
+      "translation": "",
+      "context": "h4"
+    },
+    {
+      "source": "Max wait for STUN to finish gathering candidates before the SDP is published anyway.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "<b>Default:</b> 8&nbsp;000 ms. <b>Raise if:</b> your STUN endpoint is slow / far.",
+      "translation": "",
+      "context": "div"
+    },
+    {
+      "source": "Auto-reconnect on transport failure",
+      "translation": "",
+      "context": "h4"
+    },
+    {
+      "source": "When checked, a Live session that loses its WebRTC channel will restart the rendezvous flow with the same code, up to <em>Max retry attempts</em> times. Each peer's reconnect is independent - one joiner's failed retry doesn't kick the others.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "<b>Default:</b> OFF. <b>Caveat:</b> won't recover when the host restarts and gets a new code; in that case the joiner has to enter the new code manually.",
+      "translation": "",
+      "context": "div"
+    },
+    {
+      "source": "Max retry attempts",
+      "translation": "",
+      "context": "h4"
+    },
+    {
+      "source": "How many auto-reconnect tries before MidiEditor gives up and leaves the session. Each retry waits ~2 seconds before the next attempt.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Default:",
+      "translation": "",
+      "context": "div>b"
+    },
+    {
+      "source": "Range:",
+      "translation": "",
+      "context": "div>b"
+    },
+    {
+      "source": "Discord webhook",
+      "translation": "",
+      "context": "h2"
+    },
+    {
+      "source": "Webhook URL",
+      "translation": "",
+      "context": "h4"
+    },
+    {
+      "source": "Discord webhook URL. When non-empty, <em>Create PR</em> posts an embed + smart-paste token to the channel attached to this webhook.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "<b>Default:</b> empty (= no posting). <b>Format:</b> <code>https://discord.com/api/webhooks/&lt;id&gt;/&lt;token&gt;</code>.",
+      "translation": "",
+      "context": "div",
+      "hints": {
+        "Format:": [
+          "格式："
+        ]
+      }
+    },
+    {
+      "source": "Even with a URL set, posting is never automatic: each <em>Create PR</em> dialog only sends to the channel when you click <em>Post to Discord</em>, so a private one-off simply isn't posted. Creating the webhook URL itself is done in Discord (Channel Settings -> Integrations -> Webhooks); MidiEditor just needs the resulting URL pasted into the field above. Each post is an embed carrying the same smart-paste token as <a href=\"collab-pr.html\">Async PR</a>, with the PR bundle attached.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Verbose collab logging",
+      "translation": "",
+      "context": "h4"
+    },
+    {
+      "source": "Promotes the <code>midieditor.collab.*</code> log categories to debug-level. Shows every wire frame, ICE candidate, and snapshot diff. Big output - only enable when troubleshooting.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "<b>Default:</b> OFF. <b>Log location:</b> see button below.",
+      "translation": "",
+      "context": "div"
+    },
+    {
+      "source": "Open log file",
+      "translation": "",
+      "context": "h4"
+    },
+    {
+      "source": "Reveals the active <code>midieditor_ai.log</code> in your file manager. The log lives next to the <code>MidiEditorAI.exe</code>.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "<b>Rotation:</b> 10 MB cap, with three numbered backups (<code>.log.1</code> / <code>.2</code> / <code>.3</code>). 40 MB total disk budget, oldest dropped first.",
+      "translation": "",
+      "context": "div"
+    },
+    {
+      "source": "For the general <em>Logging</em> settings (level, file path, rotation, per-category overrides), open the <em>Logging</em> tab in Settings - or read the dedicated <a href=\"logging.html\"><b>Logging manual page</b></a> which walks through each level with sample output, size estimates, and when to attach a log to an issue. The Verbose-collab-logging checkbox here is just an overlay on top of whatever level you've picked there.",
+      "translation": "",
+      "context": "p"
+    }
+  ]
+}

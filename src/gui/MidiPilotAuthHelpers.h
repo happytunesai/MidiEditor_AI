@@ -11,7 +11,8 @@
 /**
  * \file MidiPilotAuthHelpers.h
  * \brief The decisions behind the MidiPilot panel's "ChatGPT plan | API key" switch,
- *  billing indicator, limit banner and deferred connection reload.
+ *  billing indicator, limit banner and deferred connection reload - and when the
+ *  status bar's busy animation runs (MidiPilotStatus).
  *
  * Header-only and free of widgets, so the rules can be unit-tested without the panel
  * (test_midipilot_auth_helpers). The panel only turns the answers into UI.
@@ -229,5 +230,58 @@ inline UiText switchedToApiKeyText() {
 }
 
 } // namespace MidiPilotAuth
+
+namespace MidiPilotStatus {
+
+// --- the status bar ----------------------------------------------------------
+
+/// What a status line stands for. The panel's setStatus() takes it as a colour key:
+/// "busy" and "notice" share the orange look, "red" is an error, every other key
+/// ("green", "gray") has the calm look.
+enum class Kind {
+    Calm,   ///< idle, done or informational
+    Busy,   ///< work in flight: a request, an agent step, a pending retry
+    Notice, ///< a hint or a refusal: orange, but it starts nothing
+    Error   ///< a failure
+};
+
+/// The kind behind a colour key. A bare "orange" counts as a notice: an orange line
+/// that does not say it is work must never start the busy animation.
+inline Kind kindFor(const QString &colorKey) {
+    if (colorKey == QLatin1String("busy"))
+        return Kind::Busy;
+    if (colorKey == QLatin1String("notice") || colorKey == QLatin1String("orange"))
+        return Kind::Notice;
+    if (colorKey == QLatin1String("red"))
+        return Kind::Error;
+    return Kind::Calm;
+}
+
+/**
+ * Whether the animated dots and the cycling "working" phrases run after a status line
+ * of \a kind. They belong to work in flight only:
+ *  - a Busy line declares that work starts or goes on (the request may not have been
+ *    handed to the client yet when the line is set);
+ *  - a Notice keeps the animation of work that is already running (a refused second
+ *    submit) and is static otherwise, so it stays readable;
+ *  - a calm or error line keeps it only while an agent run is in flight (the green
+ *    "Step N: OK" flash between steps); every run clears \a agentRunning before its
+ *    final status, so that status ends the animation.
+ * \a workInFlight = a request of the client, an agent run or a pending retry.
+ */
+inline bool animates(Kind kind, bool agentRunning, bool workInFlight) {
+    switch (kind) {
+    case Kind::Busy:
+        return true;
+    case Kind::Notice:
+        return workInFlight;
+    case Kind::Calm:
+    case Kind::Error:
+        return agentRunning;
+    }
+    return false;
+}
+
+} // namespace MidiPilotStatus
 
 #endif // MIDIPILOTAUTHHELPERS_H

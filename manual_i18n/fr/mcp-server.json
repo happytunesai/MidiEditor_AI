@@ -1,0 +1,1200 @@
+{
+  "language": "fr",
+  "page": "mcp-server.html",
+  "segments": [
+    {
+      "source": "MCP Server - Model Context Protocol | MidiEditor AI Manual",
+      "translation": "Serveur MCP - Model Context Protocol | Manuel de MidiEditor AI",
+      "context": "title"
+    },
+    {
+      "source": "Connect Claude Desktop, VS Code Copilot, Cursor, or any MCP client to MidiEditor AI's built-in MCP server for AI-powered MIDI editing.",
+      "translation": "Connectez Claude Desktop, VS Code Copilot, Cursor ou tout client MCP au serveur MCP intégré de MidiEditor AI pour éditer du MIDI avec l'aide de l'IA.",
+      "context": "meta:description"
+    },
+    {
+      "source": "MCP Server - Model Context Protocol",
+      "translation": "Serveur MCP - Model Context Protocol",
+      "context": "h1"
+    },
+    {
+      "source": "MidiEditor AI includes a built-in <b>MCP (Model Context Protocol)</b> server that lets any MCP-compatible AI client - <b>Claude Desktop</b>, <b>VS Code Copilot</b>, <b>Cursor</b>, <b>Windsurf</b>, <b>Continue</b>, and others - directly use MidiEditor&rsquo;s MIDI editing tools. Instead of copy-pasting between your AI client and the editor, the AI can read your MIDI file, create tracks, insert notes, set tempo, and more - all through a standard protocol.",
+      "translation": "MidiEditor AI comprend un serveur <b>MCP (Model Context Protocol)</b> intégré qui permet à tout client d'IA compatible MCP - <b>Claude Desktop</b>, <b>VS Code Copilot</b>, <b>Cursor</b>, <b>Windsurf</b>, <b>Continue</b> et d'autres - d'utiliser directement les outils d'édition MIDI de MidiEditor. Plus besoin de faire des copier-coller entre votre client d'IA et l'éditeur&nbsp;: l'IA peut lire votre fichier MIDI, créer des pistes, insérer des notes, régler le tempo, et plus encore - le tout via un protocole standard.",
+      "context": "p",
+      "hints": {
+        "Continue": [
+          "Continuer",
+          "Prolonger"
+        ]
+      }
+    },
+    {
+      "source": "Protocol panel showing MidiPilotMCP actions from VS Code Copilot",
+      "translation": "Panneau Historique montrant des actions MidiPilotMCP issues de VS Code Copilot",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Protocol panel showing MidiPilotMCP actions with client identification",
+      "translation": "Panneau Historique montrant des actions MidiPilotMCP avec l'identification du client",
+      "context": "div"
+    },
+    {
+      "source": "What is MCP?",
+      "translation": "Qu'est-ce que MCP&nbsp;?",
+      "context": "h2"
+    },
+    {
+      "source": "The <a href=\"https://modelcontextprotocol.io\" target=\"_blank\" rel=\"noopener noreferrer\">Model Context Protocol</a> is an open standard that lets AI models discover and use external tools. Think of it like a USB port for AI - any AI client that speaks MCP can plug into MidiEditor AI and control it.",
+      "translation": "Le <a href=\"https://modelcontextprotocol.io\" target=\"_blank\" rel=\"noopener noreferrer\">Model Context Protocol</a> est un standard ouvert qui permet aux modèles d'IA de découvrir et d'utiliser des outils externes. Voyez-le comme un port USB pour l'IA&nbsp;: tout client d'IA qui parle MCP peut se brancher sur MidiEditor AI et le piloter.",
+      "context": "p"
+    },
+    {
+      "source": "MidiEditor AI&rsquo;s MCP server exposes the <b>33 core tools</b> that the built-in MidiPilot AI uses, plus two tools of its own (<code>switch_document</code> and <code>get_task_instructions</code>) - and the six FFXIV tools whenever FFXIV mode is enabled. The difference is that with MCP, <i>you choose</i> which AI client and model to use.",
+      "translation": "Le serveur MCP de MidiEditor AI expose les <b>33 outils de base</b> qu'utilise le MidiPilot AI intégré, plus deux outils qui lui sont propres (<code>switch_document</code> et <code>get_task_instructions</code>) - et les six outils FFXIV quand le mode FFXIV est activé. La différence&nbsp;: avec MCP, <i>vous choisissez</i> le client d'IA et le modèle à utiliser.",
+      "context": "p"
+    },
+    {
+      "source": "Demo &amp; Examples",
+      "translation": "Démo et exemples",
+      "context": "h2"
+    },
+    {
+      "source": "See MidiEditor AI's MCP server in action with this AI-composed metal remix of Mozart's <em>Eine kleine Nachtmusik</em> - created using the MCP protocol with shredding guitars, strings, and drums:",
+      "translation": "Voyez le serveur MCP de MidiEditor AI à l'œuvre avec ce remix metal de <em>Eine kleine Nachtmusik</em> de Mozart, composé par une IA - créé avec le protocole MCP, avec des guitares déchaînées, des cordes et de la batterie&nbsp;:",
+      "context": "p"
+    },
+    {
+      "source": "MCP Server Demo - Metal Mozart",
+      "translation": "Démo du serveur MCP - Mozart metal",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Metal remix composition in MidiEditor AI",
+      "translation": "Composition de remix metal dans MidiEditor AI",
+      "context": "div"
+    },
+    {
+      "source": "MCP Protocol Panel - Metal Mozart",
+      "translation": "Panneau Historique MCP - Mozart metal",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Protocol panel showing MCP agent actions",
+      "translation": "Panneau Historique montrant les actions de l'agent MCP",
+      "context": "div"
+    },
+    {
+      "source": "Listen &amp; Download:",
+      "translation": "Écouter et télécharger&nbsp;:",
+      "context": "p>strong"
+    },
+    {
+      "source": "MCP demo: Metal remix of Mozart's Eine kleine Nachtmusik",
+      "translation": "Démo MCP : remix metal de Eine kleine Nachtmusik de Mozart",
+      "context": "attr:aria-label audio"
+    },
+    {
+      "source": "Download WAV",
+      "translation": "Télécharger le WAV",
+      "context": "div>a"
+    },
+    {
+      "source": "This demo shows how an external MCP client (Claude, VS Code Copilot, Cursor, etc.) can compose music by calling MidiEditor AI's tools. All 20 measures were created via the MCP protocol with a guitar solo in the middle.",
+      "translation": "Cette démo montre comment un client MCP externe (Claude, VS Code Copilot, Cursor, etc.) peut composer de la musique en appelant les outils de MidiEditor AI. Les 20 mesures ont toutes été créées via le protocole MCP, avec un solo de guitare au milieu.",
+      "context": "p"
+    },
+    {
+      "source": "Quick Start",
+      "translation": "Démarrage rapide",
+      "context": "h2"
+    },
+    {
+      "source": "<b>Enable the MCP Server</b><br> Go to <b>Edit &rarr; Settings &rarr; MidiPilot AI</b>. In the <b>MCP Server</b> section, check <b>&ldquo;Start MCP server on launch&rdquo;</b>. Optionally generate an auth token for security.",
+      "translation": "<b>Activer le serveur MCP</b><br> Allez dans <b>Édition &rarr; Paramètres &rarr; MidiPilot AI</b>. Dans la section <b>Serveur MCP</b>, cochez <b>&laquo;&nbsp;Démarrer le serveur MCP au lancement&nbsp;&raquo;</b>. Vous pouvez aussi générer un token d'authentification pour plus de sécurité.",
+      "context": "li",
+      "hints": {
+        "Edit": [
+          "Édition"
+        ],
+        "Settings": [
+          "Paramètres"
+        ],
+        "MidiPilot AI": [
+          "MidiPilot AI"
+        ],
+        "MCP Server": [
+          "Serveur MCP"
+        ]
+      }
+    },
+    {
+      "source": "<b>Copy the Config</b><br> Click <b>&ldquo;Copy MCP Config to Clipboard&rdquo;</b>. This copies a ready-to-paste JSON snippet with the URL, port, and auth token.",
+      "translation": "<b>Copier la configuration</b><br> Cliquez sur <b>&laquo;&nbsp;Copier la configuration MCP dans le presse-papiers&nbsp;&raquo;</b>. Cela copie un extrait JSON prêt à coller, avec l'URL, le port et le token d'authentification.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Paste into Your AI Client</b><br> Add the JSON to your client&rsquo;s MCP configuration file (see <a href=\"#client-setup\">Client Setup</a> below).",
+      "translation": "<b>Coller dans votre client d'IA</b><br> Ajoutez le JSON au fichier de configuration MCP de votre client (voir <a href=\"#client-setup\">Configuration des clients</a> ci-dessous).",
+      "context": "li"
+    },
+    {
+      "source": "<b>Restart Your AI Client</b><br> The MCP server starts immediately when you check the box in Settings. Just restart your AI client (Claude Desktop, VS Code, Cursor, etc.) so it connects to the running server.",
+      "translation": "<b>Redémarrer votre client d'IA</b><br> Le serveur MCP démarre immédiatement quand vous cochez la case dans les paramètres. Redémarrez simplement votre client d'IA (Claude Desktop, VS Code, Cursor, etc.) pour qu'il se connecte au serveur en cours d'exécution.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Start Editing</b><br> Open a MIDI file in MidiEditor AI, then ask your AI client to compose, edit, or analyze. All changes appear live in the editor with full undo support.",
+      "translation": "<b>Commencer à éditer</b><br> Ouvrez un fichier MIDI dans MidiEditor AI, puis demandez à votre client d'IA de composer, de modifier ou d'analyser. Toutes les modifications apparaissent en direct dans l'éditeur, avec prise en charge complète de l'annulation.",
+      "context": "li"
+    },
+    {
+      "source": "MCP Server settings in AI Settings dialog",
+      "translation": "Paramètres du serveur MCP dans la boîte de dialogue des paramètres de l'IA",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "MCP Server settings - enable, configure port, generate auth token, copy config",
+      "translation": "Paramètres du serveur MCP - activer, configurer le port, générer un token d'authentification, copier la configuration",
+      "context": "div"
+    },
+    {
+      "source": "Toolbar Toggle Button",
+      "translation": "Bouton de la barre d'outils",
+      "context": "h3"
+    },
+    {
+      "source": "You can also start and stop the MCP server directly from the <b>toolbar</b> without opening Settings. The MCP Server button shows the server status at a glance:",
+      "translation": "Vous pouvez aussi démarrer et arrêter le serveur MCP directement depuis la <b>barre d'outils</b>, sans ouvrir les paramètres. Le bouton Serveur MCP indique l'état du serveur d'un coup d'œil&nbsp;:",
+      "context": "p"
+    },
+    {
+      "source": "MCP Server running (green)",
+      "translation": "Serveur MCP en cours d'exécution (vert)",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "<b>Green</b> - MCP server is running and accepting connections",
+      "translation": "<b>Vert</b> - le serveur MCP fonctionne et accepte les connexions",
+      "context": "div>span"
+    },
+    {
+      "source": "MCP Server stopped (gray)",
+      "translation": "Serveur MCP arrêté (gris)",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "<b>Gray</b> - MCP server is stopped",
+      "translation": "<b>Gris</b> - le serveur MCP est arrêté",
+      "context": "div>span"
+    },
+    {
+      "source": "Click the button to toggle the server on or off. The toolbar button stays in sync with the checkbox in Settings. You can reposition or hide it via <b>Edit &rarr; Settings &rarr; Customize Toolbar</b>.",
+      "translation": "Cliquez sur le bouton pour activer ou désactiver le serveur. Le bouton de la barre d'outils reste synchronisé avec la case à cocher des Paramètres. Vous pouvez le déplacer ou le masquer via <b>Édition &rarr; Paramètres &rarr; Personnaliser la barre d'outils</b>.",
+      "context": "p",
+      "hints": {
+        "Edit": [
+          "Édition"
+        ],
+        "Settings": [
+          "Paramètres"
+        ],
+        "Customize Toolbar": [
+          "Personnaliser la barre d'outils"
+        ]
+      }
+    },
+    {
+      "source": "Client Setup",
+      "translation": "Configuration des clients",
+      "context": "h2"
+    },
+    {
+      "source": "Click <b>&ldquo;Copy MCP Config to Clipboard&rdquo;</b> in MidiEditor AI&rsquo;s settings, then paste it into the appropriate config file for your AI client.",
+      "translation": "Cliquez sur <b>&laquo;&nbsp;Copier la configuration MCP dans le presse-papiers&nbsp;&raquo;</b> dans les paramètres de MidiEditor AI, puis collez-la dans le fichier de configuration adapté à votre client d'IA.",
+      "context": "p"
+    },
+    {
+      "source": "What lands on the clipboard is a single server entry named <code>midieditor</code>, carrying the <code>url</code> for the port you configured and - if you generated one - an <code>Authorization: Bearer</code> header. Every client below wraps that entry in its own key (<code>mcpServers</code>, <code>mcp.servers</code>, &hellip;); the entry itself is the same everywhere. Without a token the <code>headers</code> block is simply absent.",
+      "translation": "Ce qui arrive dans le presse-papiers est une seule entrée de serveur nommée <code>midieditor</code>, avec l'<code>url</code> du port que vous avez configuré et - si vous en avez généré un - un en-tête <code>Authorization: Bearer</code>. Chaque client ci-dessous enveloppe cette entrée dans sa propre clé (<code>mcpServers</code>, <code>mcp.servers</code>, &hellip;)&nbsp;; l'entrée elle-même est identique partout. Sans token, le bloc <code>headers</code> est tout simplement absent.",
+      "context": "p"
+    },
+    {
+      "source": "Claude Desktop",
+      "translation": "Claude Desktop",
+      "context": "button"
+    },
+    {
+      "source": "VS Code",
+      "translation": "VS Code",
+      "context": "button"
+    },
+    {
+      "source": "Cursor",
+      "translation": "Cursor",
+      "context": "button"
+    },
+    {
+      "source": "Windsurf",
+      "translation": "Windsurf",
+      "context": "button"
+    },
+    {
+      "source": "Generic",
+      "translation": "Générique",
+      "context": "button"
+    },
+    {
+      "source": "Edit <code>%APPDATA%\\Claude\\claude_desktop_config.json</code>:",
+      "translation": "Modifiez <code>%APPDATA%\\Claude\\claude_desktop_config.json</code>&nbsp;:",
+      "context": "p"
+    },
+    {
+      "source": "Restart Claude Desktop after saving.",
+      "translation": "Redémarrez Claude Desktop après avoir enregistré.",
+      "context": "p"
+    },
+    {
+      "source": "Add to your VS Code <code>settings.json</code> or create <code>.vscode/mcp.json</code> in your workspace:",
+      "translation": "Ajoutez à votre <code>settings.json</code> de VS Code ou créez <code>.vscode/mcp.json</code> dans votre espace de travail&nbsp;:",
+      "context": "p"
+    },
+    {
+      "source": "Edit <code>~/.cursor/mcp.json</code>:",
+      "translation": "Modifiez <code>~/.cursor/mcp.json</code>&nbsp;:",
+      "context": "p"
+    },
+    {
+      "source": "Edit <code>~/.windsurf/mcp_config.json</code>:",
+      "translation": "Modifiez <code>~/.windsurf/mcp_config.json</code>&nbsp;:",
+      "context": "p"
+    },
+    {
+      "source": "The MCP server uses <b>Streamable HTTP</b> transport (MCP 2025-03-26) on a single endpoint:",
+      "translation": "Le serveur MCP utilise le transport <b>Streamable HTTP</b> (MCP 2025-03-26) sur un seul point de terminaison&nbsp;:",
+      "context": "p"
+    },
+    {
+      "source": "Endpoint",
+      "translation": "Point de terminaison",
+      "context": "th"
+    },
+    {
+      "source": "Method",
+      "translation": "Méthode",
+      "context": "th"
+    },
+    {
+      "source": "POST",
+      "translation": "POST",
+      "context": "td"
+    },
+    {
+      "source": "JSON-RPC 2.0 messages (initialize, tools/call, etc.)",
+      "translation": "Messages JSON-RPC 2.0 (initialize, tools/call, etc.)",
+      "context": "td"
+    },
+    {
+      "source": "GET",
+      "translation": "GET",
+      "context": "td"
+    },
+    {
+      "source": "SSE stream for server-initiated notifications",
+      "translation": "Flux SSE pour les notifications initiées par le serveur",
+      "context": "td"
+    },
+    {
+      "source": "DELETE",
+      "translation": "DELETE",
+      "context": "td"
+    },
+    {
+      "source": "End session",
+      "translation": "Terminer la session",
+      "context": "td"
+    },
+    {
+      "source": "Include the <code>Mcp-Session-Id</code> header (returned by <code>initialize</code>) in all subsequent requests.",
+      "translation": "Incluez l'en-tête <code>Mcp-Session-Id</code> (renvoyé par <code>initialize</code>) dans toutes les requêtes suivantes.",
+      "context": "p"
+    },
+    {
+      "source": "Available Tools",
+      "translation": "Outils disponibles",
+      "context": "h2"
+    },
+    {
+      "source": "All 33 core tools from MidiEditor AI&rsquo;s built-in MidiPilot are exposed via MCP - including the document tools <code>list_documents</code>, <code>get_document_overview</code> and <code>import_tracks_from_document</code> and the file tools that create, clone, open, save and close documents - plus MCP&rsquo;s own <code>switch_document</code> and <code>get_task_instructions</code>, and the six FFXIV tools below when FFXIV mode is on. The AI client discovers them automatically via <code>tools/list</code>. A client that keeps its own copy of the tool list refreshes it by calling <code>tools/list</code> again after FFXIV mode was switched.",
+      "translation": "Les 33 outils de base du MidiPilot intégré à MidiEditor AI sont tous exposés via MCP - y compris les outils de document <code>list_documents</code>, <code>get_document_overview</code> et <code>import_tracks_from_document</code> et les outils de fichier qui créent, clonent, ouvrent, enregistrent et ferment des documents - plus les outils propres à MCP <code>switch_document</code> et <code>get_task_instructions</code>, et les six outils FFXIV ci-dessous quand le mode FFXIV est activé. Le client d'IA les découvre automatiquement via <code>tools/list</code>. Un client qui garde sa propre copie de la liste des outils l'actualise en rappelant <code>tools/list</code> après un changement du mode FFXIV.",
+      "context": "p"
+    },
+    {
+      "source": "A tool call that names a parameter the tool does not have is refused with an error that lists the tool's parameters, and nothing is changed. The server runs the tools of its current <code>tools/list</code>: a call that names any other tool is answered with an error that points the client to <code>tools/list</code>, and nothing is started.",
+      "translation": "Un appel d'outil qui nomme un paramètre que l'outil n'a pas est refusé avec une erreur qui liste les paramètres de l'outil, et rien n'est modifié. Le serveur exécute les outils de son <code>tools/list</code> actuel&nbsp;: un appel qui nomme tout autre outil reçoit une erreur qui renvoie le client à <code>tools/list</code>, et rien n'est lancé.",
+      "context": "p"
+    },
+    {
+      "source": "Each MCP connection works on <b>one document at a time</b>. The session binds to the document that is active when it first acts, and stays on it - so a read followed by an edit lands on the same document even if you switch tabs in the editor meanwhile. Call <code>get_editor_state</code> to point the session at whichever document is currently active, or use <code>list_documents</code> / <code>switch_document</code> to change the editor's active tab first (followed by <code>get_editor_state</code> to bind the session to it).",
+      "translation": "Chaque connexion MCP travaille sur <b>un seul document à la fois</b>. La session se lie au document actif quand elle agit pour la première fois, et y reste - une lecture suivie d'une modification atterrit donc sur le même document, même si vous changez d'onglet dans l'éditeur entre-temps. Appelez <code>get_editor_state</code> pour pointer la session vers le document actuellement actif, ou utilisez <code>list_documents</code> / <code>switch_document</code> pour changer d'abord l'onglet actif de l'éditeur (suivi de <code>get_editor_state</code> pour lier la session à cet onglet).",
+      "context": "p"
+    },
+    {
+      "source": "Read-Only Tools <span class=\"tool-badge badge-read\">READ</span>",
+      "translation": "Outils en lecture seule <span class=\"tool-badge badge-read\">READ</span>",
+      "context": "h3"
+    },
+    {
+      "source": "Tool",
+      "translation": "Outil",
+      "context": "th"
+    },
+    {
+      "source": "Get file info, tracks, cursor position, tempo, time signature, and the selected-event count; names the chosen <a href=\"#tasks\">task</a>",
+      "translation": "Obtenir les informations du fichier, les pistes, la position du curseur, le tempo, la signature rythmique et le nombre d'événements sélectionnés&nbsp;; nomme la <a href=\"#tasks\">tâche</a> choisie",
+      "context": "td"
+    },
+    {
+      "source": "Read the name and the full text of the <a href=\"#tasks\">task</a> chosen in the editor, or that none is chosen",
+      "translation": "Lire le nom et le texte complet de la <a href=\"#tasks\">tâche</a> choisie dans l'éditeur, ou indiquer qu'aucune n'est choisie",
+      "context": "td"
+    },
+    {
+      "source": "Get details about a specific track: name, assigned channel, total event count, and how many of those are notes",
+      "translation": "Obtenir les détails d'une piste précise&nbsp;: nom, canal affecté, nombre total d'événements et part de notes parmi eux",
+      "context": "td"
+    },
+    {
+      "source": "Query MIDI events in a tick range on a track; opt. <code>types</code> reads only some kinds (<code>note</code>, <code>cc</code>, <code>pitch_bend</code>, <code>program_change</code>)",
+      "translation": "Interroger les événements MIDI d'une plage de ticks sur une piste&nbsp;; <code>types</code> (facultatif) ne lit que certains types (<code>note</code>, <code>cc</code>, <code>pitch_bend</code>, <code>program_change</code>)",
+      "context": "td"
+    },
+    {
+      "source": "The complete timing data with exact values: <code>ticksPerQuarter</code>, every tempo change as <code>microsecondsPerQuarter</code> (plus the derived BPM and its time in ms), every time signature and key signature, and marker/text/cue events with their ticks; lyrics are counted",
+      "translation": "Toutes les données de temps avec leurs valeurs exactes&nbsp;: <code>ticksPerQuarter</code>, chaque changement de tempo sous la forme <code>microsecondsPerQuarter</code> (plus le BPM dérivé et son temps en ms), chaque signature rythmique et armure, ainsi que les événements de marqueur, de texte et de repère avec leurs ticks&nbsp;; les paroles sont comptées",
+      "context": "td"
+    },
+    {
+      "source": "Get the user's current selection as full events, each with a 0-based index (the index <code>delete_events_by_index</code> expects)",
+      "translation": "Obtenir la sélection actuelle de l'utilisateur sous forme d'événements complets, chacun avec un index à base 0 (l'index attendu par <code>delete_events_by_index</code>)",
+      "context": "td"
+    },
+    {
+      "source": "Search the built-in manual (title/keyword/body scoring) - for questions about the editor itself",
+      "translation": "Rechercher dans le manuel intégré (pondération titre/mot-clé/corps) - pour les questions sur l'éditeur lui-même",
+      "context": "td"
+    },
+    {
+      "source": "Read one manual section's full plain text, found via <code>search_help</code>",
+      "translation": "Lire le texte brut complet d'une section du manuel, trouvée via <code>search_help</code>",
+      "context": "td"
+    },
+    {
+      "source": "List the open tabs across both <a href=\"editor-groups.html\">editor groups</a>: index, title, file path, group (0 = left, 1 = right), modified flag, and which one is active",
+      "translation": "Lister les onglets ouverts dans les deux <a href=\"editor-groups.html\">groupes d'éditeurs</a>&nbsp;: index, titre, chemin du fichier, groupe (0 = gauche, 1 = droite), indicateur de modification et lequel est actif",
+      "context": "td"
+    },
+    {
+      "source": "Read a summary of another open tab - duration, tracks with their names, note and event counts, channels in use, and the tempo and time-signature event counts - without activating it or touching the session's bound document",
+      "translation": "Lire un résumé d'un autre onglet ouvert - durée, pistes avec leur nom, nombre de notes et d'événements, canaux utilisés, et nombre d'événements de tempo et de signature rythmique - sans l'activer ni toucher au document lié de la session",
+      "context": "td"
+    },
+    {
+      "source": "Document Tools <span class=\"tool-badge badge-write\">WRITE</span>",
+      "translation": "Outils de document <span class=\"tool-badge badge-write\">WRITE</span>",
+      "context": "h3"
+    },
+    {
+      "source": "Parameters",
+      "translation": "Paramètres",
+      "context": "th"
+    },
+    {
+      "source": "Make another open tab the active document (the index from <code>list_documents</code>). Call <code>get_editor_state</code> afterwards to bind the session to it - stateful tools keep acting on the previously bound document until then",
+      "translation": "Faire d'un autre onglet ouvert le document actif (l'index vient de <code>list_documents</code>). Appelez ensuite <code>get_editor_state</code> pour lier la session à cet onglet - les outils avec état continuent d'agir sur le document précédemment lié jusque-là",
+      "context": "td"
+    },
+    {
+      "source": "opt. <code>name</code>, <code>mode</code>",
+      "translation": "<code>name</code> et <code>mode</code> facultatifs",
+      "context": "td"
+    },
+    {
+      "source": "Save the bound document. For a document opened from a MIDI file the user decides: the result first says <code>decisionNeeded</code> with a question for the user (nothing is saved), and the client calls again with <code>mode</code> <code>\"overwrite\"</code> (the file itself) or <code>\"copy\"</code> (a marked copy next to it, <code>mozart.mid</code> &rarr; <code>mozart.mcp.mid</code>, the tab continues on the copy). The answer counts for the tab until it is closed; the setting <b>AI saves your file</b> can make it for good. <code>name</code> is only used for an untitled document. Returns the written <code>path</code>",
+      "translation": "Enregistrer le document lié. Pour un document ouvert depuis un fichier MIDI, c'est l'utilisateur qui décide&nbsp;: le résultat indique d'abord <code>decisionNeeded</code> avec une question pour l'utilisateur (rien n'est enregistré), puis le client rappelle avec <code>mode</code> <code>\"overwrite\"</code> (le fichier lui-même) ou <code>\"copy\"</code> (une copie marquée à côté, <code>mozart.mid</code> &rarr; <code>mozart.mcp.mid</code>, l'onglet continue sur la copie). La réponse vaut pour l'onglet jusqu'à sa fermeture&nbsp;; le réglage <b>L'IA enregistre votre fichier</b> peut la rendre définitive. <code>name</code> n'est utilisé que pour un document sans titre. Renvoie le <code>path</code> écrit",
+      "context": "td"
+    },
+    {
+      "source": "opt. <code>name</code>",
+      "translation": "<code>name</code> facultatif",
+      "context": "td"
+    },
+    {
+      "source": "Save the bound document as a new marked file under another name; the tab continues on it and the previous file stays where it is",
+      "translation": "Enregistrer le document lié sous un nouveau fichier marqué, sous un autre nom&nbsp;; l'onglet continue sur lui et le fichier précédent reste où il est",
+      "context": "td"
+    },
+    {
+      "source": "opt. <code>ppq</code>",
+      "translation": "<code>ppq</code> facultatif",
+      "context": "td"
+    },
+    {
+      "source": "Create an empty untitled document in a new tab (optionally with a chosen resolution) and return its index",
+      "translation": "Créer un document vide et sans titre dans un nouvel onglet (éventuellement avec une résolution choisie) et renvoyer son index",
+      "context": "td"
+    },
+    {
+      "source": "opt. <code>documentIndex</code>",
+      "translation": "<code>documentIndex</code> facultatif",
+      "context": "td"
+    },
+    {
+      "source": "Duplicate the bound document (or the tab with that index) into a new tab, like the <b>Clone</b> button: an untitled copy with unsaved changes, titled like the original plus \"(copy)\". Returns the copy's index and title. The original stays open and is not changed - the way to keep it untouched while working on a copy, which can be saved later with <code>save_document_as</code>",
+      "translation": "Dupliquer le document lié (ou l'onglet portant cet index) dans un nouvel onglet, comme le bouton <b>Cloner</b>&nbsp;: une copie sans titre avec des modifications non enregistrées, intitulée comme l'original plus &laquo;&nbsp;(copie)&nbsp;&raquo;. Renvoie l'index et le titre de la copie. L'original reste ouvert et n'est pas modifié - c'est le moyen de le garder intact pendant que l'on travaille sur une copie, qui peut être enregistrée plus tard avec <code>save_document_as</code>",
+      "context": "td",
+      "hints": {
+        "Clone": [
+          "Cloner"
+        ]
+      }
+    },
+    {
+      "source": "Open a MIDI or importable file (Guitar Pro, MusicXML, MuseScore, MML) in a new tab and return its index; a file that is already open is reported with its index",
+      "translation": "Ouvrir un fichier MIDI ou importable (Guitar Pro, MusicXML, MuseScore, MML) dans un nouvel onglet et renvoyer son index&nbsp;; un fichier déjà ouvert est signalé avec son index",
+      "context": "td"
+    },
+    {
+      "source": "Close a tab without unsaved changes; a tab with changes stays open and the call returns an error",
+      "translation": "Fermer un onglet sans modifications non enregistrées&nbsp;; un onglet avec des modifications reste ouvert et l'appel renvoie une erreur",
+      "context": "td"
+    },
+    {
+      "source": "The built-in MidiPilot agent has its own variant of <code>switch_document</code> that re-binds its run without changing the visible tab; the MCP tool described here always brings the chosen tab to the front in the editor window.",
+      "translation": "L'agent MidiPilot intégré a sa propre variante de <code>switch_document</code> qui relie son exécution sans changer l'onglet visible&nbsp;; l'outil MCP décrit ici amène toujours l'onglet choisi au premier plan dans la fenêtre de l'éditeur.",
+      "context": "p"
+    },
+    {
+      "source": "<code>new_document</code>, <code>clone_document</code> and <code>open_document</code> bring the new tab to the front but leave the session bound to its document; call <code>get_editor_state</code> to work on the new one. <code>new_document</code>, <code>open_document</code> and <code>close_document</code> also work after the session&rsquo;s own document was closed.",
+      "translation": "<code>new_document</code>, <code>clone_document</code> et <code>open_document</code> amènent le nouvel onglet au premier plan mais laissent la session liée à son document&nbsp;; appelez <code>get_editor_state</code> pour travailler sur le nouveau. <code>new_document</code>, <code>open_document</code> et <code>close_document</code> fonctionnent aussi après la fermeture du propre document de la session.",
+      "context": "p"
+    },
+    {
+      "source": "<b>Saving:</b> an MCP client writes over the MIDI file you opened only when you answered its question with \"overwrite\" (or the <b>AI saves your file</b> setting says so). Every other file it saves carries the mark <code>.mcp</code> and the extension <code>.mid</code>, whatever name it passes; a taken name gets a counter (<code>mozart.mcp.2.mid</code>), and its own marked working copy is saved in place. Saving is not an undo step. The full rules are on <a href=\"midipilot-tools.html#files\">Saving and opening documents</a>.",
+      "translation": "<b>Enregistrement&nbsp;:</b> un client MCP n'écrase le fichier MIDI que vous avez ouvert que si vous avez répondu à sa question par &laquo;&nbsp;overwrite&nbsp;&raquo; (ou si le réglage <b>L'IA enregistre votre fichier</b> le dit). Tout autre fichier qu'il enregistre porte la marque <code>.mcp</code> et l'extension <code>.mid</code>, quel que soit le nom qu'il transmet&nbsp;; un nom déjà pris reçoit un compteur (<code>mozart.mcp.2.mid</code>), et sa propre copie de travail marquée est enregistrée sur place. Enregistrer n'est pas une étape d'annulation. Les règles complètes sont à la page <a href=\"midipilot-tools.html#files\">Enregistrer et ouvrir des documents</a>.",
+      "context": "p"
+    },
+    {
+      "source": "Write Tools <span class=\"tool-badge badge-write\">WRITE</span>",
+      "translation": "Outils d'écriture <span class=\"tool-badge badge-write\">WRITE</span>",
+      "context": "h3"
+    },
+    {
+      "source": "Create a new MIDI track",
+      "translation": "Créer une nouvelle piste MIDI",
+      "context": "td"
+    },
+    {
+      "source": "Rename an existing track",
+      "translation": "Renommer une piste existante",
+      "context": "td"
+    },
+    {
+      "source": "Set the MIDI channel for a track",
+      "translation": "Définir le canal MIDI d'une piste",
+      "context": "td"
+    },
+    {
+      "source": "Delete a track and all its events (cannot remove the file's last track)",
+      "translation": "Supprimer une piste et tous ses événements (la dernière piste du fichier ne peut pas être supprimée)",
+      "context": "td"
+    },
+    {
+      "source": "Insert MIDI events (notes, program changes, CCs)",
+      "translation": "Insérer des événements MIDI (notes, changements de programme, CC)",
+      "context": "td"
+    },
+    {
+      "source": "Replace events in a tick range",
+      "translation": "Remplacer des événements dans une plage de ticks",
+      "context": "td"
+    },
+    {
+      "source": "<code>trackIndex</code>, <code>startTick</code>, <code>endTick</code>, opt. <code>types</code>",
+      "translation": "<code>trackIndex</code>, <code>startTick</code>, <code>endTick</code>, <code>types</code> facultatif",
+      "context": "td"
+    },
+    {
+      "source": "Delete events in a tick range - all of them, or only the kinds listed in <code>types</code> (<code>note</code>, <code>cc</code>, <code>pitch_bend</code>, <code>program_change</code>)",
+      "translation": "Supprimer des événements dans une plage de ticks - tous, ou seulement les types listés dans <code>types</code> (<code>note</code>, <code>cc</code>, <code>pitch_bend</code>, <code>program_change</code>)",
+      "context": "td"
+    },
+    {
+      "source": "Delete specific events from the current selection by 0-based index (e.g. every second selected note)",
+      "translation": "Supprimer des événements précis de la sélection actuelle par index à base 0 (p. ex. une note sélectionnée sur deux)",
+      "context": "td"
+    },
+    {
+      "source": "<code>tick</code> and either <code>bpm</code> or <code>microsecondsPerQuarter</code>",
+      "translation": "<code>tick</code> et soit <code>bpm</code>, soit <code>microsecondsPerQuarter</code>",
+      "context": "td"
+    },
+    {
+      "source": "Set tempo at a tick position - in BPM (fractions allowed) or exactly in microseconds per quarter note, the unit MIDI files store (500000 = 120 BPM). The result returns the stored <code>microsecondsPerQuarter</code>",
+      "translation": "Définir le tempo à une position en ticks - en BPM (fractions admises) ou exactement en microsecondes par noire, l'unité que stockent les fichiers MIDI (500000 = 120 BPM). Le résultat renvoie le <code>microsecondsPerQuarter</code> stocké",
+      "context": "td"
+    },
+    {
+      "source": "Set time signature at a tick position",
+      "translation": "Définir la signature rythmique à une position en ticks",
+      "context": "td"
+    },
+    {
+      "source": "Move events between tracks",
+      "translation": "Déplacer des événements d'une piste à l'autre",
+      "context": "td"
+    },
+    {
+      "source": "<code>targetBpm</code>, <code>scope</code>, <code>dryRun</code>, opt. <code>sourceBpm</code>, <code>trackIds</code>, <code>channelIds</code>, <code>tempoMode</code>",
+      "translation": "<code>targetBpm</code>, <code>scope</code>, <code>dryRun</code>, <code>sourceBpm</code>, <code>trackIds</code>, <code>channelIds</code>, <code>tempoMode</code> facultatifs",
+      "context": "td"
+    },
+    {
+      "source": "Re-tempo material while keeping its real-time duration: scales event ticks and updates the tempo map so e.g. a 90&nbsp;BPM vocal fits a 180&nbsp;BPM project. Defaults to a dry run; the live pass converts as one undo step",
+      "translation": "Changer le tempo d'un matériau en conservant sa durée réelle&nbsp;: met à l'échelle les ticks des événements et met à jour la carte de tempo, de sorte qu'une voix à 90&nbsp;BPM s'adapte à un projet à 180&nbsp;BPM. Par défaut une simulation&nbsp;; l'exécution réelle convertit en une seule étape d'annulation",
+      "context": "td"
+    },
+    {
+      "source": "opt. <code>toleranceMs</code> (default 2), opt. <code>dryRun</code>",
+      "translation": "<code>toleranceMs</code> facultatif (2 par défaut), <code>dryRun</code> facultatif",
+      "context": "td"
+    },
+    {
+      "source": "Thins a dense tempo ramp down to the events that carry the timing; dry run by default, one undo step. The tolerance is a budget per open document measured against the tempo map the file was opened with, so <code>maxDriftMs</code> and <code>endDriftMs</code> are the total distance from that map and <code>alreadyDriftedMs</code> reports what an earlier run already spent",
+      "translation": "Allège une rampe de tempo dense jusqu'aux événements qui portent le timing&nbsp;; simulation par défaut, une seule étape d'annulation. La tolérance est un budget par document ouvert, mesuré par rapport à la carte de tempo avec laquelle le fichier a été ouvert, de sorte que <code>maxDriftMs</code> et <code>endDriftMs</code> sont l'écart total par rapport à cette carte et que <code>alreadyDriftedMs</code> indique ce qu'une exécution précédente a déjà dépensé",
+      "context": "td"
+    },
+    {
+      "source": "Turn FFXIV Bard Performance mode on or off. The FFXIV tools below appear/disappear with it and the server sends <code>notifications/tools/list_changed</code>; <code>get_editor_state</code> reports the current state as <code>ffxivMode</code>",
+      "translation": "Activer ou désactiver le mode Performance de barde FFXIV. Les outils FFXIV ci-dessous apparaissent et disparaissent avec lui et le serveur envoie <code>notifications/tools/list_changed</code>&nbsp;; <code>get_editor_state</code> indique l'état actuel sous la forme <code>ffxivMode</code>",
+      "context": "td"
+    },
+    {
+      "source": "<code>semitones</code>, opt. <code>trackIndex</code>, <code>startTick</code>, <code>endTick</code>, <code>foldToRange</code>",
+      "translation": "<code>semitones</code>, <code>trackIndex</code>, <code>startTick</code>, <code>endTick</code> facultatifs, <code>foldToRange</code>",
+      "context": "td"
+    },
+    {
+      "source": "Transpose notes by semitones as one undo step; <code>foldToRange</code> folds the result octave-wise into the bard range C3-C6",
+      "translation": "Transposer des notes en demi-tons en une seule étape d'annulation&nbsp;; <code>foldToRange</code> replie le résultat par octaves dans l'étendue de barde C3-C6",
+      "context": "td"
+    },
+    {
+      "source": "<code>trackIndex</code>, opt. <code>minNotes</code>, <code>keepOriginal</code>",
+      "translation": "<code>trackIndex</code>, <code>minNotes</code> et <code>keepOriginal</code> facultatifs",
+      "context": "td"
+    },
+    {
+      "source": "Split a track's chords voice-wise onto new tracks (voice 1 = highest note) - chords become monophonic performers",
+      "translation": "Répartir les accords d'une piste par voix sur de nouvelles pistes (voix 1 = note la plus aiguë) - les accords deviennent des interprètes monophoniques",
+      "context": "td"
+    },
+    {
+      "source": "<code>sourceTrackIndex</code>, <code>targetTrackIndex</code>, opt. <code>startTick</code>, <code>endTick</code>",
+      "translation": "<code>sourceTrackIndex</code>, <code>targetTrackIndex</code>, <code>startTick</code> et <code>endTick</code> facultatifs",
+      "context": "td"
+    },
+    {
+      "source": "Copy notes to another track, keeping channels and timing",
+      "translation": "Copier des notes vers une autre piste en conservant les canaux et le timing",
+      "context": "td"
+    },
+    {
+      "source": "<code>documentIndex</code>, opt. <code>trackIndexes</code>, <code>dryRun</code>",
+      "translation": "<code>documentIndex</code>, <code>trackIndexes</code> et <code>dryRun</code> facultatifs",
+      "context": "td"
+    },
+    {
+      "source": "Copy whole tracks from another open tab into the bound document - appended as new tracks with their names preserved, the source untouched. Ticks are rescaled when the two files' resolutions differ; program changes come along only on the channels a track plays notes on; channel collisions and differing tempo maps are reported. Dry run by default; the live pass imports as one undo step",
+      "translation": "Copier des pistes entières d'un autre onglet ouvert dans le document lié - ajoutées comme nouvelles pistes avec leur nom conservé, la source restant intacte. Les ticks sont remis à l'échelle quand les résolutions des deux fichiers diffèrent&nbsp;; les changements de programme ne viennent qu'avec les canaux sur lesquels une piste joue des notes&nbsp;; les collisions de canaux et les cartes de tempo différentes sont signalées. Simulation par défaut&nbsp;; l'exécution réelle importe en une seule étape d'annulation",
+      "context": "td"
+    },
+    {
+      "source": "FFXIV Tools <span class=\"tool-badge badge-ffxiv\">FFXIV</span>",
+      "translation": "Outils FFXIV <span class=\"tool-badge badge-ffxiv\">FFXIV</span>",
+      "context": "h3"
+    },
+    {
+      "source": "These tools appear automatically when FFXIV mode is enabled in MidiEditor AI - either via the FFXIV checkbox in the MidiPilot panel or by the AI client itself calling <code>set_ffxiv_mode</code>. The server sends a <code>notifications/tools/list_changed</code> notification when FFXIV mode is toggled, so connected clients refresh their tool list automatically.",
+      "translation": "Ces outils apparaissent automatiquement quand le mode FFXIV est activé dans MidiEditor AI - soit via la case FFXIV du panneau MidiPilot, soit par le client d'IA lui-même en appelant <code>set_ffxiv_mode</code>. Le serveur envoie une notification <code>notifications/tools/list_changed</code> quand le mode FFXIV est basculé, de sorte que les clients connectés actualisent automatiquement leur liste d'outils.",
+      "context": "p"
+    },
+    {
+      "source": "Check if the file meets FFXIV Bard Performance constraints - every same-tick note collision and stacked duplicate with its tick, range and instrument-name problems; the legal instrument spellings are returned when a name is rejected, and <code>eventsFfxivIgnores</code> counts controllers, pitch bend, aftertouch and SysEx when the file holds any; optional <code>checks</code> picks single checks (chords, duplicates, range, trackNames), named in <code>checksRun</code> of the result. Same engine as the editor's <a href=\"ffxiv-playability.html\">Check FFXIV Playability</a>",
+      "translation": "Vérifier si le fichier respecte les contraintes de la performance de barde FFXIV - chaque collision de notes au même tick et chaque doublon superposé avec son tick, les problèmes d'étendue et de noms d'instruments&nbsp;; les graphies d'instruments admises sont renvoyées quand un nom est refusé, et <code>eventsFfxivIgnores</code> compte les contrôleurs, le pitch bend, l'aftertouch et les SysEx quand le fichier en contient&nbsp;; <code>checks</code> (facultatif) choisit des vérifications isolées (chords, duplicates, range, trackNames), nommées dans <code>checksRun</code> du résultat. Même moteur que <a href=\"ffxiv-playability.html\">Vérifier la jouabilité FFXIV</a> de l'éditeur",
+      "context": "td"
+    },
+    {
+      "source": "Delete the surplus notes of the collisions <code>validate_ffxiv</code> finds, like <b>Delete colliding notes</b> in the playability check: a stacked duplicate keeps one copy (the louder, then the longer one), a chord keeps its highest note. <code>kinds</code>: duplicates (default) and/or chords. One undo step; returns the removed notes and the collisions left",
+      "translation": "Supprimer les notes en surplus des collisions que trouve <code>validate_ffxiv</code>, comme <b>Supprimer les notes en collision</b> dans la vérification de jouabilité&nbsp;: un doublon superposé garde une copie (la plus forte, puis la plus longue), un accord garde sa note la plus aiguë. <code>kinds</code>&nbsp;: duplicates (par défaut) et/ou chords. Une seule étape d'annulation&nbsp;; renvoie les notes supprimées et les collisions restantes",
+      "context": "td",
+      "hints": {
+        "Delete colliding notes": [
+          "Supprimer les notes en collision"
+        ]
+      }
+    },
+    {
+      "source": "Convert a GM drum track into FFXIV drum instrument tracks",
+      "translation": "Convertir une piste de batterie GM en pistes d'instruments de batterie FFXIV",
+      "context": "td"
+    },
+    {
+      "source": "Fix FFXIV channel assignments and program_change events like Fix X|V Channels (Rebuild or Preserve, chosen by the same rules), and set every note's velocity to 127 (FFXIV plays no dynamics; the result reports the count as <code>velocityNormalized</code>). In Preserve, <code>guitarNotesOnOtherChannels</code> lists guitar notes on channels without a guitar program, which get no switch. Both modes remove controllers, pitch bend, aftertouch and SysEx, which FFXIV ignores (<code>removedExtraEvents</code>, <code>removedSysEx</code>, <code>removedSystemResets</code>). Optional <code>mode</code> (auto, rebuild, preserve) and <code>resyncNonGuitar</code> make the choices of the dialog",
+      "translation": "Corriger les affectations de canaux FFXIV et les événements program_change comme Corriger les canaux X|V (Reconstruire ou Conserver, choisi selon les mêmes règles), et régler la vélocité de chaque note à 127 (FFXIV ne joue aucune dynamique&nbsp;; le résultat indique le nombre sous la forme <code>velocityNormalized</code>). En mode Conserver, <code>guitarNotesOnOtherChannels</code> liste les notes de guitare sur des canaux sans programme de guitare, qui n'obtiennent aucun changement. Les deux modes suppriment les contrôleurs, le pitch bend, l'aftertouch et les SysEx, que FFXIV ignore (<code>removedExtraEvents</code>, <code>removedSysEx</code>, <code>removedSystemResets</code>). <code>mode</code> (auto, rebuild, preserve) et <code>resyncNonGuitar</code>, facultatifs, reproduisent les choix de la boîte de dialogue",
+      "context": "td"
+    },
+    {
+      "source": "Analyse simultaneous-voice count against the FFXIV 16-voice ceiling",
+      "translation": "Analyser le nombre de voix simultanées par rapport au plafond de 16 voix de FFXIV",
+      "context": "td"
+    },
+    {
+      "source": "Thin overloaded moments and over-dense passages (a write tool - defaults to a dry run; the live pass removes notes as one undo step). See <a href=\"auto-fit-voice-load.html#ai-tool\">Auto-Fit Voice Load</a>",
+      "translation": "Alléger les moments surchargés et les passages trop denses (un outil d'écriture - simulation par défaut&nbsp;; l'exécution réelle supprime des notes en une seule étape d'annulation). Voir <a href=\"auto-fit-voice-load.html#ai-tool\">Auto-Fit de la charge de voix</a>",
+      "context": "td"
+    },
+    {
+      "source": "Generator and Transcription Tools",
+      "translation": "Outils de génération et de transcription",
+      "context": "h3"
+    },
+    {
+      "source": "Nine more tools appear when the box <b>Let MidiPilot and MCP clients use the generator and the transcriber</b> in <a href=\"midipilot-settings.html#midi-models\">Settings &rarr; MIDI Models</a> is ticked: <code>generate_midi</code>, <code>get_generated_variant</code>, <code>apply_generated_variant</code>, <code>plan_song</code>, <code>change_song_plan</code>, <code>build_song</code>, <code>get_transcription_options</code>, <code>transcribe_audio</code> and <code>compare_with_recording</code>. They let a client generate music with the MIDI-generation models, have the editor's planner write a song plan and build the whole song from it, transcribe a recording into MIDI, and check a document against its recording. The table in the <a href=\"midipilot-tools.html#generator-tools\">AI Tools Reference</a> describes each one, and the resource <code>midi://midicreator-guide</code> tells a client how to steer the models. The server announces the nine tools - and with them the two job tools <code>get_job_status</code> and <code>cancel_job</code> - coming and going with <code>notifications/tools/list_changed</code>.",
+      "translation": "Neuf outils de plus apparaissent quand la case <b>Laisser MidiPilot et les clients MCP utiliser le générateur et le transcripteur</b> est cochée dans <a href=\"midipilot-settings.html#midi-models\">Paramètres &rarr; Modèles MIDI</a>&nbsp;: <code>generate_midi</code>, <code>get_generated_variant</code>, <code>apply_generated_variant</code>, <code>plan_song</code>, <code>change_song_plan</code>, <code>build_song</code>, <code>get_transcription_options</code>, <code>transcribe_audio</code> et <code>compare_with_recording</code>. Ils permettent à un client de générer de la musique avec les modèles de génération MIDI, de faire écrire un plan de morceau par le planificateur de l'éditeur et de construire le morceau entier à partir de lui, de transcrire un enregistrement en MIDI et de comparer un document à son enregistrement. Le tableau de la <a href=\"midipilot-tools.html#generator-tools\">Référence des outils IA</a> décrit chacun d'eux, et la ressource <code>midi://midicreator-guide</code> explique à un client comment piloter les modèles. Le serveur annonce l'arrivée et le départ des neuf outils - et, avec eux, des deux outils de tâche <code>get_job_status</code> et <code>cancel_job</code> - par <code>notifications/tools/list_changed</code>.",
+      "context": "p",
+      "hints": {
+        "Let MidiPilot and MCP clients use the generator and the transcriber": [
+          "Laisser MidiPilot et les clients MCP utiliser le générateur et le transcripteur"
+        ]
+      }
+    },
+    {
+      "source": "A result that opens a new tab - a variant opened as a new document, a built song, a transcription - names the tab's index. The new tab is the active one; call <code>get_editor_state</code> to bind the session to it before reading or editing it.",
+      "translation": "Un résultat qui ouvre un nouvel onglet - une variante ouverte comme nouveau document, un morceau construit, une transcription - nomme l'index de l'onglet. Le nouvel onglet est l'onglet actif&nbsp;; appelez <code>get_editor_state</code> pour lier la session à lui avant de le lire ou de le modifier.",
+      "context": "p"
+    },
+    {
+      "source": "Some of these jobs take minutes. A tool that is not finished after 45 seconds answers with the status <b>running</b>, a <code>taskId</code> and the editor's progress instead of keeping the client waiting, <code>get_job_status</code> reports on until the job is done and then hands over its result, and <code>cancel_job</code> stops it - see <a href=\"midipilot-tools.html#long-jobs\">Jobs that take longer than one tool call</a>. A client whose own time limit ended a call can pick the job up again the same way, in the same session: a job is reported only to the MCP session that started it, and the jobs of a session the client ends are stopped.",
+      "translation": "Certaines de ces tâches durent des minutes. Un outil qui n'est pas terminé au bout de 45 secondes répond avec l'état <b>en cours</b>, un <code>taskId</code> et la progression de l'éditeur au lieu de faire attendre le client&nbsp;; <code>get_job_status</code> renseigne jusqu'à la fin de la tâche puis remet son résultat, et <code>cancel_job</code> l'arrête - voir <a href=\"midipilot-tools.html#long-jobs\">Tâches plus longues qu'un appel d'outil</a>. Un client dont la propre limite de temps a mis fin à un appel peut reprendre la tâche de la même façon, dans la même session&nbsp;: une tâche n'est signalée qu'à la session MCP qui l'a lancée, et les tâches d'une session que le client termine sont arrêtées.",
+      "context": "p",
+      "hints": {
+        "running": [
+          "en cours"
+        ]
+      }
+    },
+    {
+      "source": "Tasks: Standing Instructions",
+      "translation": "Tâches&nbsp;: instructions permanentes",
+      "context": "h2"
+    },
+    {
+      "source": "A <a href=\"midipilot-settings.html#tasks\">task</a> is a prompt you write once for a recurring job and then choose in the editor. It counts for connected MCP clients as well, so a short request is enough there too:",
+      "translation": "Une <a href=\"midipilot-settings.html#tasks\">tâche</a> est un prompt que vous écrivez une fois pour un travail récurrent et que vous choisissez ensuite dans l'éditeur. Elle vaut aussi pour les clients MCP connectés, de sorte qu'une courte demande suffit là aussi&nbsp;:",
+      "context": "p"
+    },
+    {
+      "source": "When a client connects, the server's answer to <code>initialize</code> names the chosen task and asks the client to call <code>get_task_instructions</code> before it starts.",
+      "translation": "Quand un client se connecte, la réponse du serveur à <code>initialize</code> nomme la tâche choisie et demande au client d'appeler <code>get_task_instructions</code> avant de commencer.",
+      "context": "li"
+    },
+    {
+      "source": "<code>get_task_instructions</code> returns the text as you wrote it.",
+      "translation": "<code>get_task_instructions</code> renvoie le texte tel que vous l'avez écrit.",
+      "context": "li"
+    },
+    {
+      "source": "<code>get_editor_state</code> and the resource <code>midi://state</code> name the task too, so a client that was connected before you chose it finds out.",
+      "translation": "<code>get_editor_state</code> et la ressource <code>midi://state</code> nomment aussi la tâche, de sorte qu'un client connecté avant que vous la choisissiez l'apprend.",
+      "context": "li"
+    },
+    {
+      "source": "Choose the task in the MidiPilot panel or under <b>Settings &rarr; MidiPilot AI &rarr; Task</b>. This works without an AI provider set up in the editor.",
+      "translation": "Choisissez la tâche dans le panneau MidiPilot ou sous <b>Paramètres &rarr; MidiPilot AI &rarr; Tâche</b>. Cela fonctionne sans fournisseur d'IA configuré dans l'éditeur.",
+      "context": "p",
+      "hints": {
+        "Settings": [
+          "Paramètres"
+        ],
+        "MidiPilot AI": [
+          "MidiPilot AI"
+        ]
+      }
+    },
+    {
+      "source": "MCP Resources",
+      "translation": "Ressources MCP",
+      "context": "h2"
+    },
+    {
+      "source": "MCP resources provide read-only context. AI clients can read these to understand the current editor state without making tool calls. A resource read follows the same document the session&rsquo;s tool calls act on, so state and edits stay in step even if you switch tabs in the editor meanwhile.",
+      "translation": "Les ressources MCP fournissent un contexte en lecture seule. Les clients d'IA peuvent les lire pour comprendre l'état actuel de l'éditeur sans faire d'appels d'outils. La lecture d'une ressource suit le même document que celui sur lequel agissent les appels d'outils de la session, de sorte que l'état et les modifications restent synchronisés même si vous changez d'onglet dans l'éditeur entre-temps.",
+      "context": "p"
+    },
+    {
+      "source": "URI",
+      "translation": "URI",
+      "context": "th"
+    },
+    {
+      "source": "Full editor state - file info, all tracks, cursor, tempo, time signature",
+      "translation": "État complet de l'éditeur - informations du fichier, toutes les pistes, curseur, tempo, signature rythmique",
+      "context": "td"
+    },
+    {
+      "source": "Track list with names, channels, and event counts",
+      "translation": "Liste des pistes avec leurs noms, canaux et nombres d'événements",
+      "context": "td"
+    },
+    {
+      "source": "FFXIV mode status, file path, ticks per beat, current tempo",
+      "translation": "État du mode FFXIV, chemin du fichier, ticks par temps, tempo actuel",
+      "context": "td"
+    },
+    {
+      "source": "The FFXIV arrangement guide: hard constraints (8 tracks, monophonic, C3-C6, exact instrument names), drums, guitar variant switches, register and density guidance, and the order of work - the same knowledge the built-in MidiPilot agent gets. AI clients should read this before arranging for FFXIV",
+      "translation": "Le guide d'arrangement FFXIV&nbsp;: contraintes strictes (8 pistes, monophonie, C3-C6, noms d'instruments exacts), batterie, changements de variante de guitare, conseils de registre et de densité, et ordre de travail - les mêmes connaissances que reçoit l'agent MidiPilot intégré. Les clients d'IA devraient le lire avant d'arranger pour FFXIV",
+      "context": "td"
+    },
+    {
+      "source": "The guide to the generator and transcription tools: how a model that reads no text is steered (the music it continues, the frame it composes in, randomness, seed), recipes, whole songs, the models, cost and limits, and how a transcription is cleaned up against its recording. Listed while the generator and transcription tools are offered. AI clients should read this before generating or transcribing",
+      "translation": "Le guide des outils de génération et de transcription&nbsp;: comment on pilote un modèle qui ne lit aucun texte (la musique qu'il prolonge, le cadre dans lequel il compose, le hasard, le seed), les recettes, les morceaux entiers, les modèles, le coût et les limites, et comment une transcription est nettoyée à l'aide de son enregistrement. Listé tant que les outils de génération et de transcription sont proposés. Les clients d'IA devraient le lire avant de générer ou de transcrire",
+      "context": "td"
+    },
+    {
+      "source": "Protocol Panel &amp; Client Identification",
+      "translation": "Panneau Historique et identification des clients",
+      "context": "h2"
+    },
+    {
+      "source": "Tool calls that change the file are recorded in the <b>Protocol panel</b>, and the entry starts with a prefix that identifies the source client. During the MCP <code>initialize</code> handshake, the client sends its name and version in the <code>clientInfo</code> field. MidiEditor AI displays this in the Protocol panel:",
+      "translation": "Les appels d'outils qui modifient le fichier sont enregistrés dans le <b>panneau Historique</b>, et l'entrée commence par un préfixe qui identifie le client source. Pendant le handshake MCP <code>initialize</code>, le client envoie son nom et sa version dans le champ <code>clientInfo</code>. MidiEditor AI l'affiche dans le panneau Historique&nbsp;:",
+      "context": "p"
+    },
+    {
+      "source": "Built-in MidiPilot:",
+      "translation": "MidiPilot intégré&nbsp;:",
+      "context": "li>b"
+    },
+    {
+      "source": "MCP (with client info):",
+      "translation": "MCP (avec informations du client)&nbsp;:",
+      "context": "li>b"
+    },
+    {
+      "source": "MCP (without client info):",
+      "translation": "MCP (sans informations du client)&nbsp;:",
+      "context": "li>b"
+    },
+    {
+      "source": "This makes it easy to see which actions came from where - especially useful when both the built-in MidiPilot and an external MCP client are used on the same file. Every MCP action supports <b>Ctrl+Z undo</b>, just like built-in actions.",
+      "translation": "Cela permet de voir facilement d'où viennent les actions - particulièrement utile quand le MidiPilot intégré et un client MCP externe sont utilisés sur le même fichier. Chaque action MCP prend en charge l'<b>annulation par Ctrl+Z</b>, comme les actions intégrées.",
+      "context": "p"
+    },
+    {
+      "source": "Every MCP tool call also shows a short line in the status bar with the client name and the tool - for a file operation with the path, for a failed call with the error. Reads and file operations appear there even though they add nothing to the Protocol panel.",
+      "translation": "Chaque appel d'outil MCP affiche aussi une courte ligne dans la barre d'état avec le nom du client et l'outil - avec le chemin pour une opération sur un fichier, avec l'erreur pour un appel qui échoue. Les lectures et les opérations sur les fichiers y apparaissent même si elles n'ajoutent rien au panneau Historique.",
+      "context": "p"
+    },
+    {
+      "source": "Status bar line of an MCP save_document call that asks the user whether to overwrite the file or save a copy",
+      "translation": "Ligne de la barre d'état pour un appel MCP save_document qui demande à l'utilisateur s'il faut écraser le fichier ou enregistrer une copie",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "An MCP client saving a file you opened - the status bar shows the question it has to put to you",
+      "translation": "Un client MCP enregistre un fichier que vous avez ouvert - la barre d'état montre la question qu'il doit vous poser",
+      "context": "div"
+    },
+    {
+      "source": "Protocol panel showing MidiPilotMCP prefix with client identification",
+      "translation": "Panneau Historique montrant le préfixe MidiPilotMCP avec l'identification du client",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Protocol panel - MCP actions with client name and model identification",
+      "translation": "Panneau Historique - actions MCP avec identification du nom du client et du modèle",
+      "context": "div"
+    },
+    {
+      "source": "Security",
+      "translation": "Sécurité",
+      "context": "h2"
+    },
+    {
+      "source": "The MCP server is designed for <b>local use only</b>:",
+      "translation": "Le serveur MCP est conçu pour un <b>usage local uniquement</b>&nbsp;:",
+      "context": "p"
+    },
+    {
+      "source": "Localhost binding",
+      "translation": "Liaison à localhost",
+      "context": "td>b"
+    },
+    {
+      "source": "Listens on the loopback addresses only (<code>127.0.0.1</code> and <code>::1</code>) - not accessible from the network",
+      "translation": "N'écoute que sur les adresses de bouclage (<code>127.0.0.1</code> et <code>::1</code>) - inaccessible depuis le réseau",
+      "context": "td"
+    },
+    {
+      "source": "Origin validation",
+      "translation": "Validation de l'origine",
+      "context": "td>b"
+    },
+    {
+      "source": "Rejects requests with non-local Origin headers (DNS rebinding protection)",
+      "translation": "Rejette les requêtes dont l'en-tête Origin n'est pas local (protection contre le DNS rebinding)",
+      "context": "td"
+    },
+    {
+      "source": "Auth token",
+      "translation": "Token d'authentification",
+      "context": "td>b"
+    },
+    {
+      "source": "Optional Bearer token authentication - generate one in Settings",
+      "translation": "Authentification facultative par token Bearer - à générer dans les paramètres",
+      "context": "td"
+    },
+    {
+      "source": "Rate limiting",
+      "translation": "Limitation du débit",
+      "context": "td>b"
+    },
+    {
+      "source": "100 tool calls per minute per session",
+      "translation": "100 appels d'outils par minute et par session",
+      "context": "td"
+    },
+    {
+      "source": "Session management",
+      "translation": "Gestion des sessions",
+      "context": "td>b"
+    },
+    {
+      "source": "Sessions expire after 1 hour of inactivity; at most 32 sessions are kept, and a new one closes the session idle longest",
+      "translation": "Les sessions expirent après 1 heure d'inactivité&nbsp;; 32 sessions au plus sont conservées, et une nouvelle ferme la session inactive depuis le plus longtemps",
+      "context": "td"
+    },
+    {
+      "source": "For personal use on your own machine, the server is safe without an auth token since it only accepts local connections. If you share your machine or want defense in depth, generate a token in Settings.",
+      "translation": "Pour un usage personnel sur votre propre machine, le serveur est sûr sans token d'authentification puisqu'il n'accepte que les connexions locales. Si vous partagez votre machine ou souhaitez une défense en profondeur, générez un token dans les paramètres.",
+      "context": "p"
+    },
+    {
+      "source": "Limits &amp; Performance",
+      "translation": "Limites et performances",
+      "context": "h2"
+    },
+    {
+      "source": "The MCP server enforces rate limits and has practical performance boundaries. AI clients should be aware of these when composing or editing large MIDI files.",
+      "translation": "Le serveur MCP applique des limites de débit et a des bornes de performance pratiques. Les clients d'IA doivent en tenir compte quand ils composent ou modifient de gros fichiers MIDI.",
+      "context": "p"
+    },
+    {
+      "source": "Rate limit",
+      "translation": "Limite de débit",
+      "context": "td>b"
+    },
+    {
+      "source": "100 tool calls / minute",
+      "translation": "100 appels d'outils / minute",
+      "context": "td"
+    },
+    {
+      "source": "Per session. Resets every 60 seconds. Applies to all tools combined.",
+      "translation": "Par session. Remise à zéro toutes les 60 secondes. S'applique à tous les outils réunis.",
+      "context": "td"
+    },
+    {
+      "source": "Max request body",
+      "translation": "Corps de requête max.",
+      "context": "td>b"
+    },
+    {
+      "source": "1 MB",
+      "translation": "1 MB",
+      "context": "td"
+    },
+    {
+      "source": "Requests exceeding 1 MB are rejected with HTTP 413.",
+      "translation": "Les requêtes de plus de 1 MB sont rejetées avec HTTP 413.",
+      "context": "td"
+    },
+    {
+      "source": "Events per call (fast)",
+      "translation": "Événements par appel (rapide)",
+      "context": "td>b"
+    },
+    {
+      "source": "Recommended maximum for sub-500ms response time.",
+      "translation": "Maximum recommandé pour un temps de réponse inférieur à 500&nbsp;ms.",
+      "context": "td"
+    },
+    {
+      "source": "Events per call (max)",
+      "translation": "Événements par appel (max.)",
+      "context": "td>b"
+    },
+    {
+      "source": "Possible but may take 5-12 seconds. Body size ~660 KB.",
+      "translation": "Possible, mais peut prendre de 5 à 12 secondes. Taille du corps ~660 KB.",
+      "context": "td"
+    },
+    {
+      "source": "Maximum tracks",
+      "translation": "Nombre maximal de pistes",
+      "context": "td>b"
+    },
+    {
+      "source": "No hard limit. 100 tracks tested successfully.",
+      "translation": "Pas de limite stricte. 100 pistes testées avec succès.",
+      "context": "td"
+    },
+    {
+      "source": "Session expiry",
+      "translation": "Expiration de session",
+      "context": "td>b"
+    },
+    {
+      "source": "1 hour",
+      "translation": "1 heure",
+      "context": "td"
+    },
+    {
+      "source": "Sessions expire after 1 hour of inactivity.",
+      "translation": "Les sessions expirent après 1 heure d'inactivité.",
+      "context": "td"
+    },
+    {
+      "source": "Best Practices for Large Compositions",
+      "translation": "Bonnes pratiques pour les grandes compositions",
+      "context": "h3"
+    },
+    {
+      "source": "Split <code>insert_events</code> calls into chunks of <b>4-8 measures</b> per call for fast, reliable inserts",
+      "translation": "Découpez les appels à <code>insert_events</code> en blocs de <b>4 à 8 mesures</b> par appel pour des insertions rapides et fiables",
+      "context": "li"
+    },
+    {
+      "source": "For a full song, insert one track at a time rather than all tracks in one call",
+      "translation": "Pour un morceau entier, insérez une piste à la fois plutôt que toutes les pistes en un seul appel",
+      "context": "li"
+    },
+    {
+      "source": "Always include a <code>program_change</code> event at tick 0 when inserting into a new track",
+      "translation": "Incluez toujours un événement <code>program_change</code> au tick 0 quand vous insérez dans une nouvelle piste",
+      "context": "li"
+    },
+    {
+      "source": "Use <code>query_events</code> to verify inserts rather than re-reading the entire file state",
+      "translation": "Utilisez <code>query_events</code> pour vérifier les insertions plutôt que de relire tout l'état du fichier",
+      "context": "li"
+    },
+    {
+      "source": "If you hit the rate limit, wait a moment and retry - the limit resets every 60 seconds",
+      "translation": "Si vous atteignez la limite de débit, attendez un instant et réessayez - la limite est remise à zéro toutes les 60 secondes",
+      "context": "li"
+    },
+    {
+      "source": "Server won&rsquo;t start",
+      "translation": "Le serveur ne démarre pas",
+      "context": "h3"
+    },
+    {
+      "source": "Check that port 9420 (or your configured port) is not already in use",
+      "translation": "Vérifiez que le port 9420 (ou le port que vous avez configuré) n'est pas déjà utilisé",
+      "context": "li"
+    },
+    {
+      "source": "Try a different port in Settings (any value from 1024 to 65535)",
+      "translation": "Essayez un autre port dans les paramètres (toute valeur de 1024 à 65535)",
+      "context": "li"
+    },
+    {
+      "source": "Make sure &ldquo;Start MCP server on launch&rdquo; is checked and you&rsquo;ve restarted the app",
+      "translation": "Assurez-vous que &laquo;&nbsp;Démarrer le serveur MCP au lancement&nbsp;&raquo; est coché et que vous avez redémarré l'application",
+      "context": "li"
+    },
+    {
+      "source": "Client can&rsquo;t connect",
+      "translation": "Le client ne parvient pas à se connecter",
+      "context": "h3"
+    },
+    {
+      "source": "Verify MidiEditor AI is running and the MCP server is enabled",
+      "translation": "Vérifiez que MidiEditor AI est en cours d'exécution et que le serveur MCP est activé",
+      "context": "li"
+    },
+    {
+      "source": "Check that the port matches between MidiEditor settings and your client config",
+      "translation": "Vérifiez que le port est le même dans les paramètres de MidiEditor et dans la configuration de votre client",
+      "context": "li"
+    },
+    {
+      "source": "If using an auth token, verify the token matches exactly (use &ldquo;Copy MCP Config&rdquo;)",
+      "translation": "Si vous utilisez un token d'authentification, vérifiez qu'il correspond exactement (utilisez &laquo;&nbsp;Copier la configuration MCP&nbsp;&raquo;)",
+      "context": "li"
+    },
+    {
+      "source": "Some clients need a restart after config changes",
+      "translation": "Certains clients doivent être redémarrés après un changement de configuration",
+      "context": "li"
+    },
+    {
+      "source": "Tools not showing up",
+      "translation": "Les outils n'apparaissent pas",
+      "context": "h3"
+    },
+    {
+      "source": "Make sure a MIDI file is loaded in MidiEditor AI (open or create a new file)",
+      "translation": "Assurez-vous qu'un fichier MIDI est chargé dans MidiEditor AI (ouvrez-en un ou créez-en un nouveau)",
+      "context": "li"
+    },
+    {
+      "source": "For FFXIV tools, verify FFXIV mode is enabled - either via the FFXIV checkbox in the MidiPilot panel, or by calling <code>set_ffxiv_mode</code> from the client itself",
+      "translation": "Pour les outils FFXIV, vérifiez que le mode FFXIV est activé - soit via la case FFXIV du panneau MidiPilot, soit en appelant <code>set_ffxiv_mode</code> depuis le client lui-même",
+      "context": "li"
+    },
+    {
+      "source": "The server announces the change with <code>notifications/tools/list_changed</code>, but a client only receives it while an SSE stream is open. If your client shows a stale list, ask it to refresh the tools or reconnect",
+      "translation": "Le serveur annonce le changement par <code>notifications/tools/list_changed</code>, mais un client ne la reçoit que tant qu'un flux SSE est ouvert. Si votre client affiche une liste périmée, demandez-lui d'actualiser les outils ou reconnectez-le",
+      "context": "li"
+    },
+    {
+      "source": "&ldquo;Rate limit exceeded&rdquo; error",
+      "translation": "Erreur &laquo;&nbsp;Rate limit exceeded&nbsp;&raquo;",
+      "context": "h3"
+    },
+    {
+      "source": "The server allows 100 tool calls per minute per session",
+      "translation": "Le serveur autorise 100 appels d'outils par minute et par session",
+      "context": "li"
+    },
+    {
+      "source": "Wait a moment and retry - the limit resets every 60 seconds",
+      "translation": "Attendez un instant et réessayez - la limite est remise à zéro toutes les 60 secondes",
+      "context": "li"
+    },
+    {
+      "source": "Technical Details",
+      "translation": "Détails techniques",
+      "context": "h2"
+    },
+    {
+      "source": "Detail",
+      "translation": "Détail",
+      "context": "th"
+    },
+    {
+      "source": "MCP version",
+      "translation": "Version de MCP",
+      "context": "td>b"
+    },
+    {
+      "source": "Transport",
+      "translation": "Transport",
+      "context": "td>b"
+    },
+    {
+      "source": "Streamable HTTP (single <code>/mcp</code> endpoint)",
+      "translation": "Streamable HTTP (un seul point de terminaison <code>/mcp</code>)",
+      "context": "td"
+    },
+    {
+      "source": "Encoding",
+      "translation": "Encodage",
+      "context": "td>b"
+    },
+    {
+      "source": "JSON-RPC 2.0 over HTTP",
+      "translation": "JSON-RPC 2.0 sur HTTP",
+      "context": "td"
+    },
+    {
+      "source": "Default port",
+      "translation": "Port par défaut",
+      "context": "td>b"
+    },
+    {
+      "source": "Session header",
+      "translation": "En-tête de session",
+      "context": "td>b"
+    },
+    {
+      "source": "Auth header",
+      "translation": "En-tête d'authentification",
+      "context": "td>b"
+    },
+    {
+      "source": "Thread safety",
+      "translation": "Sécurité des threads",
+      "context": "td>b"
+    },
+    {
+      "source": "All tool calls execute on the Qt main thread via <code>BlockingQueuedConnection</code>",
+      "translation": "Tous les appels d'outils s'exécutent sur le thread principal de Qt via <code>BlockingQueuedConnection</code>",
+      "context": "td"
+    },
+    {
+      "source": "1 hour of inactivity",
+      "translation": "1 heure d'inactivité",
+      "context": "td"
+    },
+    {
+      "source": "1 MB (HTTP 413 if exceeded)",
+      "translation": "1 MB (HTTP 413 en cas de dépassement)",
+      "context": "td"
+    },
+    {
+      "source": "Max events per call",
+      "translation": "Nombre max. d'événements par appel",
+      "context": "td>b"
+    },
+    {
+      "source": "~10,000 (recommended: ~2,000 for fast response)",
+      "translation": "~10&nbsp;000 (recommandé&nbsp;: ~2&nbsp;000 pour une réponse rapide)",
+      "context": "td"
+    },
+    {
+      "source": "Session Lifecycle",
+      "translation": "Cycle de vie d'une session",
+      "context": "h3"
+    },
+    {
+      "source": "Client sends <code>POST /mcp</code> with <code>initialize</code>",
+      "translation": "Le client envoie <code>POST /mcp</code> avec <code>initialize</code>",
+      "context": "li"
+    },
+    {
+      "source": "Server responds with capabilities and <code>Mcp-Session-Id</code> header",
+      "translation": "Le serveur répond avec ses capacités et l'en-tête <code>Mcp-Session-Id</code>",
+      "context": "li"
+    },
+    {
+      "source": "Client includes <code>Mcp-Session-Id</code> in all subsequent requests",
+      "translation": "Le client inclut <code>Mcp-Session-Id</code> dans toutes les requêtes suivantes",
+      "context": "li"
+    },
+    {
+      "source": "Client optionally opens SSE stream via <code>GET /mcp</code>",
+      "translation": "Le client ouvre éventuellement un flux SSE via <code>GET /mcp</code>",
+      "context": "li"
+    },
+    {
+      "source": "Client sends <code>DELETE /mcp</code> to end session (or it expires after 1 hour)",
+      "translation": "Le client envoie <code>DELETE /mcp</code> pour terminer la session (ou elle expire au bout d'1 heure)",
+      "context": "li"
+    }
+  ]
+}

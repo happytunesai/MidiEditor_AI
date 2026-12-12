@@ -7,6 +7,8 @@ on:
       - 'manual/**'
       - 'CHANGELOG.md'
       - 'scripts/build_changelog.py'
+      - 'manual_i18n/**'
+      - 'scripts/manual_i18n.py'
       - '.github/workflows/deploy-pages.yml'
   workflow_dispatch:
 
@@ -61,6 +63,40 @@ jobs:
             else
               echo "_All manual artifacts were already up to date._"
             fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # The language pages (manual/de/, manual/fr/, ...), generated from the
+      # English pages and the catalogs in manual_i18n/. extract first brings
+      # the catalogs up to date with the English pages (in this checkout
+      # only), so editing an English page never blocks a deployment - its
+      # changed texts are shown in English until they are translated. A
+      # translation that breaks a rule fails the job here, before the upload,
+      # and the previous deployment stays live. build --sitemap also writes
+      # the language pages into sitemap.xml (alternates for every page that
+      # has language versions), so the hreflang links are reciprocal; it
+      # rewrites the tracked manual/sitemap.xml and is meant for this
+      # checkout only.
+      - name: Check and build the language pages
+        run: |
+          set -e
+          python scripts/manual_i18n.py extract
+          if ! CHECK=$(python scripts/manual_i18n.py check); then
+            echo "$CHECK"
+            {
+              echo "## :x: Language pages - the check failed"
+              echo ""
+              echo '```'
+              echo "$CHECK"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          echo "$CHECK"
+          python scripts/manual_i18n.py build --sitemap
+          {
+            echo "## :earth_africa: Language pages"
+            echo ""
+            python scripts/manual_i18n.py stats --markdown
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Setup Pages

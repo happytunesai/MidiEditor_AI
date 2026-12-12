@@ -1,0 +1,241 @@
+{
+  "language": "zh_CN",
+  "page": "collab-chat.html",
+  "segments": [
+    {
+      "source": "Chat Side-channel - In-session Text Chat | MidiEditor AI Manual",
+      "translation": "",
+      "context": "title"
+    },
+    {
+      "source": "Lightweight in-session text chat for MidiEditor AI Live Sessions. Talk to your peers without needing a separate Discord or voice channel open.",
+      "translation": "",
+      "context": "meta:description"
+    },
+    {
+      "source": "&#x1F4AC; In-session Chat",
+      "translation": "",
+      "context": "h1"
+    },
+    {
+      "source": "The Chat side-channel is a small text-chat panel that lets peers in a Live Session talk to each other without needing a separate Discord, Slack, or voice channel open. It's not a replacement for real chat tools - it's the missing <em>\"is there a way to say something to my session partner without alt-tabbing\"</em> button.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "The chat travels over the same wire as MIDI hunks and heartbeats - no new connection, no extra port, no account to register. Works in both <a href=\"collab-lan.html\">LAN</a> and <a href=\"collab-wan.html\">WAN</a> sessions and in both Edit and <a href=\"collab-show-mode.html\">Show</a> modes.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "The Chat tab appears in the lower sidebar - next to Tracks, Channels, Protocol, Event, and Collaboration. The tab is hidden when no Live Session is active and shows up automatically as soon as you start or join one.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Chat tab open with messages exchanged between two peers, input field with a Send button at the bottom.",
+      "translation": "",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "A typical chat panel during a session. Your own messages use an accent colour, peers' messages use a neutral one, each line is timestamped in your local timezone.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Empty state",
+      "translation": "",
+      "context": "h3"
+    },
+    {
+      "source": "Empty Chat tab right after session start showing the No chat yet placeholder in the scrollback area and an enabled input field.",
+      "translation": "",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Right after joining a session: clean scrollback, input ready. Chat history is per-session only - it never persists between sessions.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Sending a message",
+      "translation": "",
+      "context": "h2"
+    },
+    {
+      "source": "Click the <b>Chat</b> tab in the lower sidebar (or activate it - the input field auto-focuses on click).",
+      "translation": "",
+      "context": "li",
+      "hints": {
+        "Chat": [
+          "聊天"
+        ]
+      }
+    },
+    {
+      "source": "Type your message in the single-line input box.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "Press <kbd>Enter</kbd> or click <b>Send</b>.",
+      "translation": "",
+      "context": "li",
+      "hints": {
+        "Send": [
+          "发送"
+        ]
+      }
+    },
+    {
+      "source": "Your message appears in the scrollback immediately - the local UI appends it optimistically before the wire roundtrip completes, so there's no perceptible lag even on a slow link. The host re-broadcasts to every other peer; your message doesn't echo back to you from the network.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Unread badge + tab blink",
+      "translation": "",
+      "context": "h2"
+    },
+    {
+      "source": "If a message arrives while you're on a different tab (e.g. you're editing in the Channels or Protocol view), the Chat tab title flips to <code>Chat (N)</code> where N is the unread count, and the tab text blinks in an accent orange every 600&nbsp;ms so it's hard to miss.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Animated demo: lower tab bar with another tab active while the Chat tab pulses between filled and hollow circle prefixes to show unread messages.",
+      "translation": "",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Three unread messages waiting. The tab title alternates between &#x25CF; (filled) and &#x25CB; (hollow) every 600&nbsp;ms - width-stable so the layout doesn't shift. Click the Chat tab to clear the badge and stop the blink; both reset on tab activation.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Limits &amp; safety nets",
+      "translation": "",
+      "context": "h2"
+    },
+    {
+      "source": "The chat is deliberately minimal - the goal is \"Discord circa-2015 minus the persistence\". A few caps are enforced by the host so a buggy client can't flood the session:",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Why",
+      "translation": "",
+      "context": "th"
+    },
+    {
+      "source": "Max message size",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "4&nbsp;KB UTF-8",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Stops a copy-paste of an SDP / huge JSON blob from ending up in chat. Multi-paragraph text is fine. Oversize messages are dropped at the host with a diagnostic log entry; the sender's local optimistic append stays visible (but other peers won't see it).",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Rate limit",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "1 msg / 200&nbsp;ms per sender",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Per-machine-ID. A spammy client can't drown out conversation. The host's diagnostics log notes any dropped messages.",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Scrollback",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "500 messages",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "In-memory only. The oldest message rolls off when the cap is reached.",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Persistence",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Chat history is cleared on session end. Not saved to disk, not part of the MIDI sidecar, never reaches the collab log.",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "How it composes with Show Mode",
+      "translation": "",
+      "context": "h2"
+    },
+    {
+      "source": "Chat is independent of the hat: <em>any peer can chat at any time</em>, including viewers in Show mode. That's intentional - the main use case for chat alongside Show is \"can you slow that down?\" / \"play from bar 12\" / \"I'm stuck on the F# in bar 5\" while watching a presenter work.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "<strong>Chat frames are not subject to the presenter check</strong> Only <code>hunks</code> (MIDI edits) go through the <code>sender == presenterMachineId</code> validation. <code>chat</code> frames are validated independently for size + rate limit only, then re-broadcast to all peers regardless of hat state.",
+      "translation": "",
+      "context": "div"
+    },
+    {
+      "source": "Privacy",
+      "translation": "",
+      "context": "h2"
+    },
+    {
+      "source": "Messages travel over the same encrypted WAN transport (DTLS) as MIDI hunks. On LAN, the transport is plain TCP - the same as everything else over your LAN connection. There is currently no end-to-end encryption layered on top.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "The host (whoever started the session) sees and re-broadcasts every message - same trust model as the rest of Live Mode.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "Nothing is saved to disk. Closing the session empties the scrollback. There is no \"chat log\" file.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "The chat panel is hidden entirely when no session is active - you cannot accidentally type into it while editing solo.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "<a href=\"collab-show-mode.html\">Show Mode</a> - presentation sessions where the chat is most useful (viewers chatting while watching a presenter work).",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "<a href=\"collab-lan.html\">LAN Live Session</a> / <a href=\"collab-wan.html\">WAN Live Session</a> - the underlying transports the chat travels over.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "<a href=\"collab-discord.html\">Discord webhook</a> - the OTHER chat integration: async, public, post-driven (not live conversation).",
+      "translation": "",
+      "context": "li"
+    }
+  ]
+}

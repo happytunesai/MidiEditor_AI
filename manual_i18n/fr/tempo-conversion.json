@@ -1,0 +1,624 @@
+{
+  "language": "fr",
+  "page": "tempo-conversion.html",
+  "segments": [
+    {
+      "source": "Convert Tempo, Preserve Duration | MidiEditor AI Manual",
+      "translation": "Convertir le tempo en conservant la durée | Manuel de MidiEditor AI",
+      "context": "title"
+    },
+    {
+      "source": "The <b>Convert Tempo, Preserve Duration</b> tool re-targets a MIDI file (or a part of it) from one musical tempo to another <b>without changing how long it takes to play back in real time</b>. A 90&nbsp;BPM vocal recording dropped into a 180&nbsp;BPM project will line up bar-for-bar with the project grid <i>and</i> sound exactly the same speed it always did.",
+      "translation": "L'outil <b>Convertir le tempo en conservant la durée</b> fait passer un fichier MIDI (ou une partie de celui-ci) d'un tempo musical à un autre <b>sans changer le temps qu'il faut pour le jouer en temps réel</b>. Un enregistrement vocal à 90&nbsp;BPM placé dans un projet à 180&nbsp;BPM s'alignera mesure par mesure sur la grille du projet <i>et</i> sonnera exactement à la vitesse qu'il a toujours eue.",
+      "context": "p",
+      "hints": {
+        "Convert Tempo, Preserve Duration": [
+          "Convertir le tempo en conservant la durée"
+        ]
+      }
+    },
+    {
+      "source": "&#x1F4A1; <b>Find it in:</b> <b>Tools &rarr; Tempo Tools &rarr; Convert Tempo, Preserve Duration&hellip;</b>, or right-click a track / channel / selection and pick the same entry from the context menu.",
+      "translation": "&#x1F4A1; <b>Où le trouver&nbsp;:</b> <b>Outils &rarr; Outils de tempo &rarr; Convertir le tempo en conservant la durée&hellip;</b>, ou faites un clic droit sur une piste / un canal / une sélection et choisissez la même entrée dans le menu contextuel.",
+      "context": "p",
+      "hints": {
+        "Tools": [
+          "Outils"
+        ],
+        "Tempo Tools": [
+          "Outils de tempo"
+        ],
+        "Convert Tempo, Preserve Duration": [
+          "Convertir le tempo en conservant la durée"
+        ]
+      }
+    },
+    {
+      "source": "Convert Tempo, Preserve Duration dialog",
+      "translation": "Boîte de dialogue Convertir le tempo en conservant la durée",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "The dialog: detected source tempo, target tempo, the scope picker, the three tempo-map modes and the live preview above the Convert button.",
+      "translation": "La boîte de dialogue&nbsp;: tempo source détecté, tempo cible, le sélecteur de portée, les trois modes de carte des tempos et l'aperçu en direct au-dessus du bouton Convertir.",
+      "context": "p"
+    },
+    {
+      "source": "Why this exists",
+      "translation": "Pourquoi cela existe",
+      "context": "h2"
+    },
+    {
+      "source": "Two existing operations almost solve the problem but neither is enough on its own:",
+      "translation": "Deux opérations existantes résolvent presque le problème, mais aucune ne suffit seule&nbsp;:",
+      "context": "p"
+    },
+    {
+      "source": "<b>Change BPM</b> - flips the tempo meta but leaves note ticks alone, so the music plays back at a different speed and a different musical length.",
+      "translation": "<b>Changer le BPM</b> - modifie la méta de tempo mais laisse les ticks des notes tranquilles, si bien que la musique est jouée à une autre vitesse et avec une autre longueur musicale.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Scale notes</b> - multiplies tick positions but leaves the tempo alone, so the music takes longer / shorter in real time and re-aligns to different bars.",
+      "translation": "<b>Mettre les notes à l'échelle</b> - multiplie les positions en ticks mais laisse le tempo tranquille, si bien que la musique dure plus ou moins longtemps en temps réel et se réaligne sur d'autres mesures.",
+      "context": "li"
+    },
+    {
+      "source": "Combining the two by hand is fiddly and easy to get wrong. <i>Convert Tempo, Preserve Duration</i> does both in one atomic, undoable operation and shows the projected duration delta before you commit.",
+      "translation": "Combiner les deux à la main est délicat et facile à rater. <i>Convertir le tempo en conservant la durée</i> fait les deux en une seule opération atomique et annulable, et montre la variation de durée prévue avant que vous ne validiez.",
+      "context": "p"
+    },
+    {
+      "source": "The math - one formula, one example",
+      "translation": "Le calcul - une formule, un exemple",
+      "context": "h2"
+    },
+    {
+      "source": "scale = target_bpm / source_bpm new_tick = round(old_tick * scale) new_duration = round(old_duration * scale) tempo_meta := target_bpm",
+      "translation": "scale = target_bpm / source_bpm new_tick = round(old_tick * scale) new_duration = round(old_duration * scale) tempo_meta := target_bpm",
+      "context": "div"
+    },
+    {
+      "source": "Worked example, 90&nbsp;BPM &rarr; 180&nbsp;BPM (<code>scale = 2.0</code>):",
+      "translation": "Exemple détaillé, 90&nbsp;BPM &rarr; 180&nbsp;BPM (<code>scale = 2.0</code>)&nbsp;:",
+      "context": "p"
+    },
+    {
+      "source": "Quantity",
+      "translation": "Grandeur",
+      "context": "th"
+    },
+    {
+      "source": "Before",
+      "translation": "Avant",
+      "context": "th"
+    },
+    {
+      "source": "After",
+      "translation": "Après",
+      "context": "th"
+    },
+    {
+      "source": "Note start tick",
+      "translation": "Tick de début de la note",
+      "context": "td"
+    },
+    {
+      "source": "Note length (ticks)",
+      "translation": "Durée de la note (ticks)",
+      "context": "td"
+    },
+    {
+      "source": "Tempo meta",
+      "translation": "Méta de tempo",
+      "context": "td"
+    },
+    {
+      "source": "90 BPM",
+      "translation": "90 BPM",
+      "context": "td"
+    },
+    {
+      "source": "180 BPM",
+      "translation": "180 BPM",
+      "context": "td"
+    },
+    {
+      "source": "Real-time start",
+      "translation": "Début en temps réel",
+      "context": "td"
+    },
+    {
+      "source": "Real-time length",
+      "translation": "Durée en temps réel",
+      "context": "td"
+    },
+    {
+      "source": "Real playback duration is preserved; the file now lives in the host project's 180&nbsp;BPM grid. Because every tick is rounded to a whole number, a round trip 90 &rarr; 180 &rarr; 90 can land <b>up to one tick per event</b> away from where it started. That is inaudible, but if you need the result exactly on the grid afterwards, <a href=\"editing-midi-files.html#quantization\">quantize</a> the converted events.",
+      "translation": "La durée réelle de lecture est conservée&nbsp;; le fichier vit désormais dans la grille à 180&nbsp;BPM du projet hôte. Comme chaque tick est arrondi à un nombre entier, un aller-retour 90 &rarr; 180 &rarr; 90 peut aboutir <b>jusqu'à un tick par événement</b> de son point de départ. C'est inaudible, mais si vous avez besoin que le résultat soit ensuite exactement sur la grille, <a href=\"editing-midi-files.html#quantization\">quantifiez</a> les événements convertis.",
+      "context": "p"
+    },
+    {
+      "source": "The dialog - field by field",
+      "translation": "La boîte de dialogue - champ par champ",
+      "context": "h2"
+    },
+    {
+      "source": "Source BPM (detected)",
+      "translation": "BPM source (détecté)",
+      "context": "td>b"
+    },
+    {
+      "source": "Filled in from the file's earliest tempo event. Override it for material whose real tempo differs from what the file claims - the conversion always works from the number in this box.",
+      "translation": "Rempli d'après le premier événement de tempo du fichier. Modifiez-le pour du matériau dont le vrai tempo diffère de ce que prétend le fichier - la conversion part toujours du nombre de cette case.",
+      "context": "td"
+    },
+    {
+      "source": "Target BPM",
+      "translation": "BPM cible",
+      "context": "td>b"
+    },
+    {
+      "source": "Where you want to end up. It starts at the detected tempo, so the dialog opens on \"nothing to do\" until you change it.",
+      "translation": "Là où vous voulez arriver. Il part du tempo détecté, la boîte de dialogue s'ouvre donc sur &laquo;&nbsp;rien à faire&nbsp;&raquo; tant que vous ne le changez pas.",
+      "context": "td"
+    },
+    {
+      "source": "Apply to",
+      "translation": "Appliquer à",
+      "context": "td>b"
+    },
+    {
+      "source": "<i>Whole project</i>, <i>Selected tracks</i>, <i>Selected channels</i> or <i>Selected events</i>. The entry point decides <i>which</i> tracks, channels or events those are, and a coloured line under the picker names them (<i>\"Pre-filled tracks: 2\"</i>, <i>\"Pre-filled with 128 selected event(s).\"</i>). To convert one track, open the dialog from that track - see <a href=\"#entry-points\">Entry points</a>.",
+      "translation": "<i>Projet entier</i>, <i>Pistes sélectionnées</i>, <i>Canaux sélectionnés</i> ou <i>Événements sélectionnés</i>. Le point d'entrée décide de <i>quelles</i> pistes, quels canaux ou quels événements il s'agit, et une ligne colorée sous le sélecteur les nomme (<i>&laquo;&nbsp;Pistes présélectionnées&nbsp;: 2&nbsp;&raquo;</i>, <i>&laquo;&nbsp;Présélection de 128 événements sélectionnés.&nbsp;&raquo;</i>). Pour convertir une seule piste, ouvrez la boîte de dialogue depuis cette piste - voir <a href=\"#entry-points\">Points d'entrée</a>.",
+      "context": "td"
+    },
+    {
+      "source": "Tempo map handling",
+      "translation": "Gestion de la carte des tempos",
+      "context": "td>b",
+      "hints": {
+        "Tempo map handling": [
+          "Gestion de la carte des tempos"
+        ]
+      }
+    },
+    {
+      "source": "<i>Replace with single fixed tempo at tick 0</i> (default), <i>Scale existing tempo map (preserve curves)</i>, or <i>Scale events only (leave tempo map untouched)</i>. The default does what most people mean by \"convert tempo\": rewrite the tempo to the target BPM <b>and</b> scale every event tick by <code>target/source</code> so the real-time playback length stays identical. See the <a href=\"#modes\">modes section</a> for the other two.",
+      "translation": "<i>Remplacer par un tempo fixe unique au tick 0</i> (par défaut), <i>Mettre à l'échelle la carte des tempos existante (conserver les courbes)</i> ou <i>Mettre à l'échelle les événements uniquement (laisser la carte des tempos intacte)</i>. Le réglage par défaut fait ce que la plupart des gens entendent par &laquo;&nbsp;convertir le tempo&nbsp;&raquo;&nbsp;: réécrire le tempo au BPM cible <b>et</b> mettre chaque tick d'événement à l'échelle de <code>target/source</code>, de sorte que la durée de lecture en temps réel reste identique. Voir la <a href=\"#modes\">section sur les modes</a> pour les deux autres.",
+      "context": "td"
+    },
+    {
+      "source": "Preview box",
+      "translation": "Cadre d'aperçu",
+      "context": "td>b"
+    },
+    {
+      "source": "The dark box above the buttons recomputes after every change - without touching the file - and reports the scale factor, how many events would be affected, and the playback duration before and after. When the chosen mode rewrites the tempo map it also reports how many tempo events go and how many arrive. A warning line appears below it when there is something to warn about.",
+      "translation": "Le cadre sombre au-dessus des boutons se recalcule après chaque changement - sans toucher au fichier - et indique le facteur d'échelle, le nombre d'événements concernés, et la durée de lecture avant et après. Quand le mode choisi réécrit la carte des tempos, il indique aussi combien d'événements de tempo partent et combien arrivent. Une ligne d'avertissement apparaît en dessous quand il y a de quoi avertir.",
+      "context": "td"
+    },
+    {
+      "source": "Convert",
+      "translation": "Convertir",
+      "context": "td>b",
+      "hints": {
+        "Convert": [
+          "Convertir"
+        ]
+      }
+    },
+    {
+      "source": "The only button that changes anything. Everything above it is a projection; <b>Cancel</b> leaves the file untouched.",
+      "translation": "Le seul bouton qui change quelque chose. Tout ce qui se trouve au-dessus est une projection&nbsp;; <b>Annuler</b> laisse le fichier intact.",
+      "context": "td",
+      "hints": {
+        "Cancel": [
+          "Annuler"
+        ]
+      }
+    },
+    {
+      "source": "Tempo handling modes",
+      "translation": "Modes de gestion du tempo",
+      "context": "h2"
+    },
+    {
+      "source": "Behaviour",
+      "translation": "Comportement",
+      "context": "th"
+    },
+    {
+      "source": "Use when",
+      "translation": "À utiliser quand",
+      "context": "th"
+    },
+    {
+      "source": "Replace with single fixed tempo at tick 0",
+      "translation": "Remplacer par un tempo fixe unique au tick 0",
+      "context": "td>b",
+      "hints": {
+        "Replace with single fixed tempo at tick 0": [
+          "Remplacer par un tempo fixe unique au tick 0"
+        ]
+      }
+    },
+    {
+      "source": "(default - \"just convert the BPM\")",
+      "translation": "(par défaut - &laquo;&nbsp;il suffit de convertir le BPM&nbsp;&raquo;)",
+      "context": "td>span"
+    },
+    {
+      "source": "All <code>TempoChange</code> events are removed and a single tempo at <code>target_bpm</code> is inserted at tick&nbsp;0. Event ticks scale by <code>target/source</code> so note lengths grow / shrink to match. The piece sounds <b>exactly</b> the same speed as before but now lives at the new BPM.",
+      "translation": "Tous les événements <code>TempoChange</code> sont supprimés et un seul tempo à <code>target_bpm</code> est inséré au tick&nbsp;0. Les ticks des événements sont mis à l'échelle de <code>target/source</code>, de sorte que les durées des notes s'allongent ou se raccourcissent en conséquence. Le morceau sonne <b>exactement</b> à la même vitesse qu'avant, mais vit maintenant au nouveau BPM.",
+      "context": "td"
+    },
+    {
+      "source": "The common case: re-target a clip from one tempo to another. 90&nbsp;BPM vocal &rarr; 180&nbsp;BPM project, etc.",
+      "translation": "Le cas courant&nbsp;: faire passer un extrait d'un tempo à un autre. Voix à 90&nbsp;BPM &rarr; projet à 180&nbsp;BPM, etc.",
+      "context": "td"
+    },
+    {
+      "source": "Scale existing tempo map (preserve curves)",
+      "translation": "Mettre à l'échelle la carte des tempos existante (conserver les courbes)",
+      "context": "td>b",
+      "hints": {
+        "Scale existing tempo map (preserve curves)": [
+          "Mettre à l'échelle la carte des tempos existante (conserver les courbes)"
+        ]
+      }
+    },
+    {
+      "source": "The tempo events move with the music and their BPM values are scaled along, so a written-in tempo curve keeps its shape at the new musical-tick rate.",
+      "translation": "Les événements de tempo suivent la musique et leurs valeurs de BPM sont mises à l'échelle avec eux, si bien qu'une courbe de tempo écrite garde sa forme à la nouvelle cadence de ticks musicaux.",
+      "context": "td"
+    },
+    {
+      "source": "Pieces with a written-in ritardando / accelerando that you want to retime without flattening the tempo changes.",
+      "translation": "Morceaux avec un ritardando / accelerando écrit que vous voulez recaler sans aplatir les changements de tempo.",
+      "context": "td"
+    },
+    {
+      "source": "Scale events only (leave tempo map untouched)",
+      "translation": "Mettre à l'échelle les événements uniquement (laisser la carte des tempos intacte)",
+      "context": "td>b",
+      "hints": {
+        "Scale events only (leave tempo map untouched)": [
+          "Mettre à l'échelle les événements uniquement (laisser la carte des tempos intacte)"
+        ]
+      }
+    },
+    {
+      "source": "The tempo map is left exactly as it was. Only the event ticks in scope are rescaled, so the material really does take longer or shorter in real time.",
+      "translation": "La carte des tempos reste exactement comme elle était. Seuls les ticks des événements concernés sont remis à l'échelle, si bien que le matériau dure réellement plus ou moins longtemps en temps réel.",
+      "context": "td"
+    },
+    {
+      "source": "You want a half-time / double-time correction inside a project that already runs at the correct musical tempo - and it is the mode every partial scope uses.",
+      "translation": "Vous voulez une correction en demi-tempo / double tempo dans un projet qui tourne déjà au bon tempo musical - et c'est le mode que toute portée partielle utilise.",
+      "context": "td"
+    },
+    {
+      "source": "&#x26A0; <b>Partial scopes use <i>Scale events only</i>.</b> The tempo map belongs to the whole file, not to a track or a channel, so changing it from a partial scope would retime everything outside the scope. As soon as <i>Apply to</i> is anything other than <i>Whole project</i>, the dialog therefore selects <i>Scale events only</i> and greys the other two modes out, with that reason printed under them. Set the scope back to <i>Whole project</i> and all three are available again, with your previous choice restored.",
+      "translation": "&#x26A0; <b>Les portées partielles utilisent <i>Mettre à l'échelle les événements uniquement</i>.</b> La carte des tempos appartient au fichier entier, pas à une piste ni à un canal&nbsp;: la modifier depuis une portée partielle recalerait tout ce qui est hors de la portée. Dès que <i>Appliquer à</i> est autre chose que <i>Projet entier</i>, la boîte de dialogue sélectionne donc <i>Mettre à l'échelle les événements uniquement</i> et grise les deux autres modes, avec cette raison affichée en dessous. Remettez la portée sur <i>Projet entier</i> et les trois sont de nouveau disponibles, avec votre choix précédent rétabli.",
+      "context": "p"
+    },
+    {
+      "source": "Entry points",
+      "translation": "Points d'entrée",
+      "context": "h2"
+    },
+    {
+      "source": "<b>Tools menu</b> &rarr; <b>Tempo Tools</b> &rarr; <b>Convert Tempo, Preserve Duration&hellip;</b> - opens the dialog with scope set to <i>Whole project</i>.",
+      "translation": "<b>Menu Outils</b> &rarr; <b>Outils de tempo</b> &rarr; <b>Convertir le tempo en conservant la durée&hellip;</b> - ouvre la boîte de dialogue avec la portée réglée sur <i>Projet entier</i>.",
+      "context": "li",
+      "hints": {
+        "Tempo Tools": [
+          "Outils de tempo"
+        ],
+        "Convert Tempo, Preserve Duration": [
+          "Convertir le tempo en conservant la durée"
+        ]
+      }
+    },
+    {
+      "source": "<b>Tracks panel</b> - right-click a track row, pick <i>Convert Tempo, Preserve Duration&hellip;</i>. The dialog opens on <i>Selected tracks</i> with the right-clicked track pre-filled.",
+      "translation": "<b>Panneau Pistes</b> - faites un clic droit sur une ligne de piste, choisissez <i>Convertir le tempo en conservant la durée&hellip;</i>. La boîte de dialogue s'ouvre sur <i>Pistes sélectionnées</i> avec la piste sur laquelle vous avez cliqué présélectionnée.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Channels panel</b> - same idea: right-click a channel, and the dialog opens on <i>Selected channels</i> with that channel pre-filled.",
+      "translation": "<b>Panneau Canaux</b> - même principe&nbsp;: faites un clic droit sur un canal, et la boîte de dialogue s'ouvre sur <i>Canaux sélectionnés</i> avec ce canal présélectionné.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Matrix / piano roll</b> - with at least one event selected, the right-click menu adds the same entry, scoped to <i>Selected events</i>. The note ends travel along automatically, so converted notes keep their lengths.",
+      "translation": "<b>Matrice / piano roll</b> - avec au moins un événement sélectionné, le menu contextuel ajoute la même entrée, limitée aux <i>Événements sélectionnés</i>. Les fins de notes suivent automatiquement, de sorte que les notes converties gardent leur durée.",
+      "context": "li"
+    },
+    {
+      "source": "All four open the same dialog; only the scope it starts on differs. Tempo numbers and the tempo-map mode are yours to change before you press <b>Convert</b> - <i>which</i> tracks, channels or events are in scope is decided by the entry point you used, so pick the one that matches what you want to convert.",
+      "translation": "Les quatre ouvrent la même boîte de dialogue&nbsp;; seule la portée de départ diffère. Les nombres de tempo et le mode de la carte des tempos sont à vous de changer avant d'appuyer sur <b>Convertir</b> - <i>quelles</i> pistes, quels canaux ou quels événements sont concernés dépend du point d'entrée que vous avez utilisé, choisissez donc celui qui correspond à ce que vous voulez convertir.",
+      "context": "p",
+      "hints": {
+        "Convert": [
+          "Convertir"
+        ]
+      }
+    },
+    {
+      "source": "Safety guarantees",
+      "translation": "Garanties de sécurité",
+      "context": "h2"
+    },
+    {
+      "source": "<b>Single undo step.</b> The whole conversion runs inside one <code>Protocol::startNewAction(\"Convert tempo (preserve duration): X&rarr;Y BPM\")</code> block - one Ctrl+Z restores every event tick and the tempo map exactly.",
+      "translation": "<b>Une seule étape d'annulation.</b> Toute la conversion s'exécute dans un seul bloc <code>Protocol::startNewAction(\"Convert tempo (preserve duration): X&rarr;Y BPM\")</code> - un seul Ctrl+Z restaure exactement chaque tick d'événement et la carte des tempos.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Note ends move with their notes.</b> Every event in scope is rescaled, note ends included - and a conversion started from a selection carries each selected note's end along even though a selection never contains note ends itself. No note is ever left hanging.",
+      "translation": "<b>Les fins de notes suivent leurs notes.</b> Chaque événement concerné est remis à l'échelle, fins de notes comprises - et une conversion lancée depuis une sélection emporte la fin de chaque note sélectionnée, bien qu'une sélection ne contienne jamais elle-même de fins de notes. Aucune note n'est jamais laissée en suspens.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Tick-domain math.</b> Scaling happens on absolute ticks; the MIDI writer works out the delta times on save, so the file stays a perfectly ordinary MIDI file.",
+      "translation": "<b>Calcul dans le domaine des ticks.</b> La mise à l'échelle se fait sur les ticks absolus&nbsp;; l'écriture MIDI calcule les temps delta à l'enregistrement, le fichier reste donc un fichier MIDI parfaitement ordinaire.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Lyrics, markers and bar lines keep their place.</b> In a whole-project conversion the meta events are scaled together with the notes, so words stay under their syllables and time signatures stay on the same musical position. A narrower scope moves exactly what is in scope and nothing else.",
+      "translation": "<b>Les paroles, les marqueurs et les barres de mesure gardent leur place.</b> Dans une conversion du projet entier, les événements méta sont mis à l'échelle avec les notes, si bien que les mots restent sous leurs syllabes et que les signatures rythmiques restent à la même position musicale. Une portée plus étroite déplace exactement ce qui est concerné et rien d'autre.",
+      "context": "li"
+    },
+    {
+      "source": "<b>FFXIV drum playback stays correct.</b> The program change that gives each percussion track its sound is sent live with every note, so it still matches after a conversion.",
+      "translation": "<b>La lecture de la batterie FFXIV reste correcte.</b> Le changement de programme qui donne son son à chaque piste de percussions est envoyé en direct avec chaque note, il correspond donc toujours après une conversion.",
+      "context": "li"
+    },
+    {
+      "source": "Warnings the dialog raises",
+      "translation": "Avertissements de la boîte de dialogue",
+      "context": "h2"
+    },
+    {
+      "source": "Situation",
+      "translation": "Situation",
+      "context": "th"
+    },
+    {
+      "source": "What you'll see",
+      "translation": "Ce que vous verrez",
+      "context": "th"
+    },
+    {
+      "source": "Source and target BPM are the same",
+      "translation": "Les BPM source et cible sont identiques",
+      "context": "td"
+    },
+    {
+      "source": "A warning line under the preview: <i>\"Source and target BPM are identical - nothing to convert.\"</i> <b>Convert</b> then closes the dialog without changing anything.",
+      "translation": "Une ligne d'avertissement sous l'aperçu&nbsp;: <i>&laquo;&nbsp;Les BPM source et cible sont identiques - rien à convertir.&nbsp;&raquo;</i> <b>Convertir</b> ferme alors la boîte de dialogue sans rien modifier.",
+      "context": "td",
+      "hints": {
+        "Convert": [
+          "Convertir"
+        ]
+      }
+    },
+    {
+      "source": "The scope holds no events",
+      "translation": "La portée ne contient aucun événement",
+      "context": "td"
+    },
+    {
+      "source": "The preview reads <i>0 events affected</i>. That is the sign you opened the dialog from the wrong place - close it and start from the track, channel or selection you mean.",
+      "translation": "L'aperçu indique <i>0 événement concerné</i>. C'est le signe que vous avez ouvert la boîte de dialogue au mauvais endroit - fermez-la et repartez de la piste, du canal ou de la sélection voulus.",
+      "context": "td"
+    },
+    {
+      "source": "Several tempo events + <i>Replace</i> mode",
+      "translation": "Plusieurs événements de tempo + mode <i>Remplacer</i>",
+      "context": "td"
+    },
+    {
+      "source": "The preview adds a <i>Tempo events</i> line showing how many are removed and how many are inserted, so you can see the tempo curve being collapsed to one value before you commit.",
+      "translation": "L'aperçu ajoute une ligne <i>Événements de tempo</i> indiquant combien sont supprimés et combien sont insérés, pour que vous voyiez la courbe de tempo réduite à une seule valeur avant de valider.",
+      "context": "td"
+    },
+    {
+      "source": "No file open",
+      "translation": "Aucun fichier ouvert",
+      "context": "td"
+    },
+    {
+      "source": "The preview shows the reason instead of numbers, and converting does nothing.",
+      "translation": "L'aperçu montre la raison au lieu de chiffres, et la conversion ne fait rien.",
+      "context": "td"
+    },
+    {
+      "source": "Letting the AI do it",
+      "translation": "Laisser l'IA s'en charger",
+      "context": "h2, h3"
+    },
+    {
+      "source": "The same conversion is available to <a href=\"midipilot-tools.html#tools\">MidiPilot</a> as the <code>convert_tempo_preserve_duration</code> tool, with the same four scopes - the whole file, given tracks, given channels, or your current selection - and the same tempo-map modes. It follows the dry-run rule: the agent first reports what the conversion would change, waits for your confirmation, and only then runs it for real, as one undoable step. Ask for it in plain words (\"this was recorded at 90 BPM, fit it to the project's 180\") and check the summary before you say yes.",
+      "translation": "La même conversion est disponible pour <a href=\"midipilot-tools.html#tools\">MidiPilot</a> sous la forme de l'outil <code>convert_tempo_preserve_duration</code>, avec les mêmes quatre portées - le fichier entier, des pistes données, des canaux donnés ou votre sélection actuelle - et les mêmes modes de carte des tempos. Il suit la règle de la simulation&nbsp;: l'agent indique d'abord ce que la conversion changerait, attend votre confirmation, et seulement ensuite l'exécute pour de bon, en une étape annulable. Demandez-la avec des mots simples (&laquo;&nbsp;cela a été enregistré à 90 BPM, adaptez-le aux 180 du projet&nbsp;&raquo;) et vérifiez le récapitulatif avant de dire oui.",
+      "context": "p"
+    },
+    {
+      "source": "Thin Tempo Map",
+      "translation": "Alléger la carte des tempos",
+      "context": "h2"
+    },
+    {
+      "source": "The second tool in <b>Tempo Tools</b> answers a different question: not \"which tempo is this at\", but \"how many tempo events does it take to say so\". A tempo ramp drawn in a DAW is exported as a long chain of tiny tempo steps - one every few ticks, thousands of them over a song. Every one of them has to be read whenever the editor works out where a note sits in time, and anything else that plays the file back reads them too. <b>Thin Tempo Map</b> keeps the events that carry the timing and drops the rest.",
+      "translation": "Le second outil des <b>Outils de tempo</b> répond à une autre question&nbsp;: pas &laquo;&nbsp;à quel tempo est-ce&nbsp;&raquo;, mais &laquo;&nbsp;combien d'événements de tempo faut-il pour le dire&nbsp;&raquo;. Une rampe de tempo dessinée dans une DAW est exportée comme une longue chaîne de minuscules paliers de tempo - un tous les quelques ticks, des milliers sur un morceau. Chacun doit être lu chaque fois que l'éditeur calcule où se situe une note dans le temps, et tout ce qui lit le fichier à la lecture les lit aussi. <b>Alléger la carte des tempos</b> garde les événements qui portent le timing et supprime les autres.",
+      "context": "p",
+      "hints": {
+        "Tempo Tools": [
+          "Outils de tempo"
+        ],
+        "Thin Tempo Map": [
+          "Alléger la carte des tempos"
+        ]
+      }
+    },
+    {
+      "source": "&#x1F4A1; <b>Find it in:</b> <b>Tools &rarr; Tempo Tools &rarr; Thin Tempo Map&hellip;</b>, by right-clicking the measure ruler above the piano roll, or as the repair button on the <i>Tempo map</i> finding in the <a href=\"ffxiv-playability.html\">playability check</a>.",
+      "translation": "&#x1F4A1; <b>Où le trouver&nbsp;:</b> <b>Outils &rarr; Outils de tempo &rarr; Alléger la carte des tempos&hellip;</b>, par un clic droit sur la règle des mesures au-dessus du piano roll, ou comme bouton de réparation du constat <i>Carte des tempos</i> dans la <a href=\"ffxiv-playability.html\">vérification de jouabilité</a>.",
+      "context": "p",
+      "hints": {
+        "Tools": [
+          "Outils"
+        ],
+        "Tempo Tools": [
+          "Outils de tempo"
+        ],
+        "Thin Tempo Map": [
+          "Alléger la carte des tempos"
+        ]
+      }
+    },
+    {
+      "source": "The Tools menu with Tempo Tools open, showing Convert Tempo, Preserve Duration and Thin Tempo Map",
+      "translation": "Le menu Outils avec Outils de tempo ouvert, montrant Convertir le tempo en conservant la durée et Alléger la carte des tempos",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Thin Tempo Map lives next to Convert Tempo under Tools - Tempo Tools; the tempo ruler offers both on right-click too.",
+      "translation": "Alléger la carte des tempos se trouve à côté de Convertir le tempo sous Outils - Outils de tempo&nbsp;; la règle des tempos propose aussi les deux par clic droit.",
+      "context": "p"
+    },
+    {
+      "source": "The Thin Tempo Map dialog on a file with 12,871 tempo events: the allowed timing shift at 2.0 ms and the preview reporting that 31 events would be kept",
+      "translation": "La boîte de dialogue Alléger la carte des tempos sur un fichier de 12 871 événements de tempo&nbsp;: le décalage de timing autorisé à 2,0 ms et l'aperçu indiquant que 31 événements seraient conservés",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "The dialog on a real DAW export: 12,871 tempo events, and at the default 2 ms the preview keeps just 31 of them - the music moves by two milliseconds at most.",
+      "translation": "La boîte de dialogue sur un vrai export de DAW&nbsp;: 12&nbsp;871 événements de tempo, et avec les 2&nbsp;ms par défaut l'aperçu n'en garde que 31 - la musique bouge de deux millisecondes au plus.",
+      "context": "p"
+    },
+    {
+      "source": "What \"keeping the timing\" means",
+      "translation": "Ce que signifie &laquo;&nbsp;conserver le timing&nbsp;&raquo;",
+      "context": "h3"
+    },
+    {
+      "source": "The tempo map is what turns a tick position into a point in time. Thinning replaces it with a shorter map that has to stay inside a corridor around the original: you choose how many milliseconds any point of the piece may end up away from where it was, and the tool keeps exactly the events it needs to honour that - checked at every original tempo event and at the end of the file, so the error cannot creep up over the length of the song. The default corridor is 2&nbsp;ms, far below anything you can hear. Notes, lyrics and markers are never touched; only tempo events are removed, and every event that survives keeps the tempo value it already had, so no number in the file is ever a computed average.",
+      "translation": "La carte des tempos est ce qui transforme une position en ticks en un point dans le temps. L'allègement la remplace par une carte plus courte qui doit rester dans un couloir autour de l'originale&nbsp;: vous choisissez de combien de millisecondes n'importe quel point du morceau peut s'éloigner de là où il était, et l'outil garde exactement les événements dont il a besoin pour respecter cela - vérifié à chaque événement de tempo d'origine et à la fin du fichier, de sorte que l'erreur ne peut pas s'accumuler sur la longueur du morceau. Le couloir par défaut est de 2&nbsp;ms, bien en dessous de tout ce qu'on peut entendre. Les notes, les paroles et les marqueurs ne sont jamais touchés&nbsp;; seuls les événements de tempo sont supprimés, et chaque événement qui survit garde la valeur de tempo qu'il avait déjà, si bien qu'aucun nombre du fichier n'est jamais une moyenne calculée.",
+      "context": "p"
+    },
+    {
+      "source": "The first tempo event of the file always survives - it is the anchor everything else is measured from. At the other end of the dial, a corridor of <b>0&nbsp;ms</b> still has work to do: a run of tempo events that all say the same thing can be collapsed without moving anything at all, so setting the box to zero removes exactly the events whose removal changes no timing whatsoever.",
+      "translation": "Le premier événement de tempo du fichier survit toujours - c'est l'ancre à partir de laquelle tout le reste est mesuré. À l'autre bout du cadran, un couloir de <b>0&nbsp;ms</b> a encore du travail&nbsp;: une suite d'événements de tempo qui disent tous la même chose peut être réduite sans rien déplacer du tout, de sorte que régler la case sur zéro supprime exactement les événements dont la suppression ne change aucun timing.",
+      "context": "p"
+    },
+    {
+      "source": "The shift is counted from the file as you opened it",
+      "translation": "Le décalage est compté à partir du fichier tel que vous l'avez ouvert",
+      "context": "h3"
+    },
+    {
+      "source": "The millisecond figure is a budget for the whole document, not a fresh allowance for each run. The tool remembers the tempo map it was first asked about in this session and always measures against that one, so \"the music moves at most 2&nbsp;ms\" stays true however often you run it:",
+      "translation": "Le chiffre en millisecondes est un budget pour tout le document, pas une nouvelle allocation à chaque exécution. L'outil se souvient de la carte des tempos sur laquelle on l'a interrogé la première fois dans cette session et mesure toujours par rapport à elle, de sorte que &laquo;&nbsp;la musique bouge de 2&nbsp;ms au plus&nbsp;&raquo; reste vrai, quelle que soit la fréquence à laquelle vous le lancez&nbsp;:",
+      "context": "p"
+    },
+    {
+      "source": "Running it again at the <b>same</b> setting reproduces the same decision and removes nothing, so reaching for it whenever a file feels heavy costs nothing.",
+      "translation": "Le relancer avec le <b>même</b> réglage reproduit la même décision et ne supprime rien, l'utiliser chaque fois qu'un fichier paraît lourd ne coûte donc rien.",
+      "context": "li"
+    },
+    {
+      "source": "Running it again at a <b>larger</b> setting thins further, still inside the new corridor counted from the file as opened - not on top of what the first run spent.",
+      "translation": "Le relancer avec un réglage <b>plus grand</b> allège davantage, toujours dans le nouveau couloir compté à partir du fichier tel qu'il a été ouvert - et non par-dessus ce que la première exécution a dépensé.",
+      "context": "li"
+    },
+    {
+      "source": "Running it at a <b>smaller</b> setting than a previous run reports the distance the piece has actually travelled and says plainly that the earlier thinning would have to be undone to get back inside the tighter corridor.",
+      "translation": "Le lancer avec un réglage <b>plus petit</b> qu'une exécution précédente indique la distance réellement parcourue par le morceau et dit clairement que l'allègement précédent devrait être annulé pour revenir dans le couloir plus étroit.",
+      "context": "li"
+    },
+    {
+      "source": "When the tempo map is changed by something else - a tempo event added or edited, a tempo conversion - the remembered map no longer describes the document, so the tool starts counting from the map as it stands now. Saving and reopening the file does the same, because the saved file is the original from that point on.",
+      "translation": "Quand la carte des tempos est modifiée par autre chose - un événement de tempo ajouté ou modifié, une conversion de tempo - la carte mémorisée ne décrit plus le document, l'outil recommence donc à compter à partir de la carte telle qu'elle est maintenant. Enregistrer puis rouvrir le fichier fait la même chose, car le fichier enregistré devient l'original à partir de là.",
+      "context": "p"
+    },
+    {
+      "source": "The dialog",
+      "translation": "La boîte de dialogue",
+      "context": "h3"
+    },
+    {
+      "source": "The dialog opens with a sentence naming how many tempo events the file carries right now - the number the preview is worth comparing against - and one setting underneath it.",
+      "translation": "La boîte de dialogue s'ouvre avec une phrase indiquant combien d'événements de tempo le fichier contient en ce moment - le nombre avec lequel il vaut la peine de comparer l'aperçu - et un réglage en dessous.",
+      "context": "p"
+    },
+    {
+      "source": "Element",
+      "translation": "Élément",
+      "context": "th"
+    },
+    {
+      "source": "Allowed timing shift",
+      "translation": "Décalage de timing autorisé",
+      "context": "td>b"
+    },
+    {
+      "source": "The corridor, in milliseconds, adjusted in half-millisecond steps. Smaller keeps more tempo events and moves the music less; larger keeps fewer.",
+      "translation": "Le couloir, en millisecondes, réglé par pas d'une demi-milliseconde. Plus petit garde plus d'événements de tempo et déplace moins la musique&nbsp;; plus grand en garde moins.",
+      "context": "td"
+    },
+    {
+      "source": "Preview line",
+      "translation": "Ligne d'aperçu",
+      "context": "td>b"
+    },
+    {
+      "source": "Rewrites itself as you turn the dial: how many of the events would be kept, how many removed, the largest timing shift anywhere in the piece and the shift at the end of the file. Nothing has changed at this point. When the setting keeps everything it says so instead - every tempo event is carrying part of the timing.",
+      "translation": "Se réécrit pendant que vous tournez le cadran&nbsp;: combien d'événements seraient conservés, combien supprimés, le plus grand décalage de timing n'importe où dans le morceau et le décalage à la fin du fichier. Rien n'a encore changé à ce stade. Quand le réglage garde tout, elle le dit à la place - chaque événement de tempo porte une part du timing.",
+      "context": "td"
+    },
+    {
+      "source": "Thin",
+      "translation": "Alléger",
+      "context": "td>b",
+      "hints": {
+        "Thin": [
+          "Alléger"
+        ]
+      }
+    },
+    {
+      "source": "Applies it as a single undoable step named after the before and after counts, so one Ctrl+Z brings the full map back. The status bar then repeats what happened.",
+      "translation": "L'applique en une seule étape annulable nommée d'après les nombres avant et après, de sorte qu'un seul Ctrl+Z ramène la carte complète. La barre d'état répète ensuite ce qui s'est passé.",
+      "context": "td"
+    },
+    {
+      "source": "Two extra lines appear under the preview when they apply: one whenever the map has already been thinned in this session, naming how far from the file as opened it already sits and reminding you that the figures count from there; and one in bold when the piece is already further away than the setting asks for.",
+      "translation": "Deux lignes supplémentaires apparaissent sous l'aperçu quand elles s'appliquent&nbsp;: l'une dès que la carte a déjà été allégée dans cette session, qui nomme à quelle distance du fichier tel qu'ouvert elle se trouve déjà et vous rappelle que les chiffres comptent à partir de là&nbsp;; et l'autre, en gras, quand le morceau est déjà plus loin que ce que demande le réglage.",
+      "context": "p"
+    },
+    {
+      "source": "MidiPilot has the same tool as <code>thin_tempo_map</code>, with the corridor as its only real setting. It follows the dry-run rule: the agent reports how many events it would remove and how far the timing would move, waits for your confirmation, and only then applies it as one undoable step. The figures it quotes are the same cumulative ones the dialog shows, counted from the file as opened. \"This file drags, can you clean up the tempo map\" is enough to start it.",
+      "translation": "MidiPilot a le même outil sous le nom <code>thin_tempo_map</code>, avec le couloir pour seul vrai réglage. Il suit la règle de la simulation&nbsp;: l'agent indique combien d'événements il supprimerait et de combien le timing bougerait, attend votre confirmation, et seulement ensuite l'applique en une étape annulable. Les chiffres qu'il cite sont les mêmes chiffres cumulés que montre la boîte de dialogue, comptés à partir du fichier tel qu'ouvert. &laquo;&nbsp;Ce fichier rame, pouvez-vous nettoyer la carte des tempos&nbsp;&raquo; suffit pour le lancer.",
+      "context": "p"
+    },
+    {
+      "source": "Tools menu reference",
+      "translation": "Référence du menu Outils",
+      "context": "li>a"
+    },
+    {
+      "source": "Editing MIDI files",
+      "translation": "Modifier des fichiers MIDI",
+      "context": "li>a"
+    },
+    {
+      "source": "MidiPilot AI - tool calls",
+      "translation": "MidiPilot AI - appels d'outils",
+      "context": "li>a"
+    }
+  ]
+}

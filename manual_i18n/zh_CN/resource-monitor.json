@@ -1,0 +1,244 @@
+{
+  "language": "zh_CN",
+  "page": "resource-monitor.html",
+  "segments": [
+    {
+      "source": "Monitor | MidiEditor AI Manual",
+      "translation": "",
+      "context": "title"
+    },
+    {
+      "source": "&#x1F4C8; Monitor",
+      "translation": "",
+      "context": "h1"
+    },
+    {
+      "source": "The <b>Monitor</b> tab is a task manager for local models. It shows what the models that run on this PC use of the processor, the memory and the graphics card, and which model servers are running.",
+      "translation": "",
+      "context": "p",
+      "hints": {
+        "Monitor": [
+          "监视器"
+        ]
+      }
+    },
+    {
+      "source": "&#x1F4A1; <b>Find it in:</b> the tab <b>Monitor</b> of the MidiPilot dock. It updates every second while the tab is shown and pauses when another tab is in front, the dock is closed or the window is minimized.",
+      "translation": "",
+      "context": "p",
+      "hints": {
+        "Monitor": [
+          "监视器"
+        ]
+      }
+    },
+    {
+      "source": "The Monitor tab while MuScriptor transcribes on the graphics card: processor, memory, graphics card and video memory graphs with the graphics card load rising at the right, the model servers, and video memory by process",
+      "translation": "",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "During a transcription on the graphics card - its load rises at the right. The names of other programs are blurred in this picture.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "The graphs",
+      "translation": "",
+      "context": "h2"
+    },
+    {
+      "source": "Each graph shows the last two minutes. The light area is the whole machine, the strong area is the share of the local models: the model servers on this PC, and the editor itself while one of the models that run inside it is loaded or running. After a pause of more than a few seconds the graphs start anew, so the curve is always one unbroken stretch of time.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Graph",
+      "translation": "",
+      "context": "th"
+    },
+    {
+      "source": "What it shows",
+      "translation": "",
+      "context": "th"
+    },
+    {
+      "source": "CPU",
+      "translation": "",
+      "context": "td>b",
+      "hints": {
+        "CPU": [
+          "CPU"
+        ]
+      }
+    },
+    {
+      "source": "Processor load",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Memory",
+      "translation": "",
+      "context": "td>b",
+      "hints": {
+        "Memory": [
+          "内存"
+        ]
+      }
+    },
+    {
+      "source": "Main memory in use",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "GPU",
+      "translation": "",
+      "context": "td>b",
+      "hints": {
+        "GPU": [
+          "GPU"
+        ]
+      }
+    },
+    {
+      "source": "The busiest engine of the graphics card, counted the way the Windows Task Manager counts it. Depending on the driver, the models' work shows up as \"3D\", \"Compute\" or \"CUDA\".",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Dedicated GPU memory",
+      "translation": "",
+      "context": "td>b",
+      "hints": {
+        "Dedicated GPU memory": [
+          "专用 GPU 内存"
+        ]
+      }
+    },
+    {
+      "source": "Video memory on the graphics card. A model that fits in here runs at full speed.",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Shared GPU memory",
+      "translation": "",
+      "context": "td>b",
+      "hints": {
+        "Shared GPU memory": [
+          "共享 GPU 内存"
+        ]
+      }
+    },
+    {
+      "source": "System memory the graphics card borrows when its own memory is full. A model that spills into it runs much slower.",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "The tab also names the graphics card and its video memory. On a PC with more than one graphics card the GPU graphs show the card that holds most of the models' video memory - the card the models on this PC run on - and the other cards are named next to it.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Model servers",
+      "translation": "",
+      "context": "h2"
+    },
+    {
+      "source": "The list under the graphs names where each kind of model runs and what it uses:",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "<b>Inside the editor</b> - the models that run in the editor itself: the models marked <i>(native)</i> in MidiCreator and Song Plan, and the transcriber. While one of them is loaded or running, the entry says what it does and shows the editor's processor, memory, video memory and GPU share.",
+      "translation": "",
+      "context": "li",
+      "hints": {
+        "Inside the editor": [
+          "编辑器内部"
+        ]
+      }
+    },
+    {
+      "source": "<b>midi-composer</b> and <b>Orpheus</b> - where their Space models run: the Hugging Face Space, a server on another machine, or a local copy on this PC, with the address. A server addressed by this PC's own network address or name counts as a local copy. A local copy that is running but not in use is listed with the setting that would switch to it.",
+      "translation": "",
+      "context": "li",
+      "hints": {
+        "midi-composer": [
+          "midi-composer"
+        ],
+        "Orpheus": [
+          "Orpheus"
+        ]
+      }
+    },
+    {
+      "source": "<b>MidiPilot</b> - the connection the chat uses: a remote service, or a local one such as Ollama with the models it has loaded and how much of each runs on the graphics card.",
+      "translation": "",
+      "context": "li",
+      "hints": {
+        "MidiPilot": [
+          "MidiPilot"
+        ]
+      }
+    },
+    {
+      "source": "For a server on this PC the entry shows its process with CPU, memory, video memory and GPU share.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Free Model Memory",
+      "translation": "",
+      "context": "h2"
+    },
+    {
+      "source": "The models of <a href=\"midicreator.html\">MidiCreator</a> and <a href=\"song-plan.html\">Song Plan</a> that run inside the editor stay loaded after a run, so the next one starts at once. <b>Free Model Memory</b> lets go of them - the main memory and the graphics card's. The next run loads the model again. The button is available while a model is loaded.",
+      "translation": "",
+      "context": "p",
+      "hints": {
+        "Free Model Memory": [
+          "释放模型内存"
+        ]
+      }
+    },
+    {
+      "source": "A generation that is running keeps its model until it ends. A small part of the graphics card's memory stays reserved by the driver until the editor is closed. The transcriber gives its memory back after every transcription by itself.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Video memory by process",
+      "translation": "",
+      "context": "h2"
+    },
+    {
+      "source": "The last list names the processes that hold video memory and how much each one has, on all graphics cards together. It answers the question a slow model raises first: what else is sitting on the graphics card. The editor window the tab belongs to is marked <i>this window</i>. Another MidiEditor AI window is marked as such: its models are freed with <b>Free Model Memory</b> in its own Monitor tab.",
+      "translation": "",
+      "context": "p",
+      "hints": {
+        "Free Model Memory": [
+          "释放模型内存"
+        ]
+      }
+    },
+    {
+      "source": "<a href=\"native-models.html#gpu\">Models on This PC</a> - the graphics card and what it needs.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "<a href=\"midipilot-settings.html#midi-models\">MIDI Models settings</a> - choosing between the Space and a local server.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "<a href=\"midipilot-settings.html\">MidiPilot Settings and Providers</a> - local providers such as Ollama.",
+      "translation": "",
+      "context": "li"
+    }
+  ]
+}

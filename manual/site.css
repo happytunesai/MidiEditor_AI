@@ -150,6 +150,27 @@ img { max-width: 100%; height: auto; }
 }
 .nav-links a.active { color: var(--accent); }
 
+/* Entries of the top navigation stay on one line each. A language with longer
+   words than English needs the room, so the spacing tightens in the widths
+   between the phone layout and a wide window. */
+.nav-links > li > a, .nav-links > li > .nav-dropdown-trigger { white-space: nowrap; }
+@media (min-width: 861px) and (max-width: 1100px) {
+    .nav-links { gap: 0; }
+    .nav-links > li > a, .nav-links > li > .nav-dropdown-trigger {
+        padding: 0.45rem 0.5rem;
+        font-size: 0.84rem;
+    }
+    .nav-links > li > .nav-cta { padding: 0.45rem 0.7rem !important; }
+}
+@media (min-width: 861px) and (max-width: 960px) {
+    .nav-brand .brand-logo { height: 32px; }
+    .nav-links > li > a, .nav-links > li > .nav-dropdown-trigger {
+        padding: 0.45rem 0.35rem;
+        font-size: 0.8rem;
+    }
+    .nav-links > li > .nav-cta { padding: 0.45rem 0.55rem !important; }
+}
+
 /* Download CTA in nav */
 .nav-cta {
     background: var(--gradient-accent) !important;
@@ -209,9 +230,22 @@ img { max-width: 100%; height: auto; }
         border-bottom: 1px solid var(--border);
         flex-direction: column; align-items: stretch;
         padding: 0.5rem 1rem;
-        transform: translateY(-110%);
+        /* Closed: fully above the screen, whatever the list's height (the
+           manual pages give the list a top margin, hence the spare room). */
+        transform: translateY(calc(-100% - var(--nav-height) - 1.5rem));
         transition: transform .3s;
     }
+    /* The open list can be taller than a phone's screen: let it scroll, as one
+       column from the top (style.css has a wrapping, centred .nav-links rule
+       of its own). */
+    .site-nav .nav-links {
+        flex-wrap: nowrap;
+        justify-content: flex-start;
+        max-height: calc(100vh - var(--nav-height));
+        max-height: calc(100dvh - var(--nav-height));
+        overflow-y: auto;
+    }
+    .site-nav .nav-links > li { flex-shrink: 0; }
     .nav-links.open { transform: translateY(0); }
     .nav-links a, .nav-links .nav-dropdown-trigger { padding: 0.7rem 0.5rem; }
     .nav-dropdown-menu {
@@ -1079,7 +1113,7 @@ video.lightbox-thumb:hover {
     line-height: 1.45;
 }
 .media-todo::before {
-    content: "MEDIA TODO   B7  " attr(data-media);
+    content: "MEDIA TODO  \00B7  " attr(data-media);
     display: inline-block;
     font-weight: 700;
     letter-spacing: 0.06em;
@@ -1178,4 +1212,45 @@ video.lightbox-thumb:hover {
     border-color: var(--accent);
     color: var(--accent);
     box-shadow: 0 0 0 3px rgba(88, 166, 255, 0.18);
+}
+
+/* ---- Language pages (scripts/manual_i18n.py) ------------------------------
+   .nav-lang: the language switcher site.js adds to the top navigation when
+   languages.json lists a translation of the page (an ordinary .nav-dropdown,
+   opened to the left because it sits at the right end of the bar).
+   .i18n-notice: the notice at the top of every generated language page;
+   .i18n-notice-landing on pages without style.css, whose first section pads
+   for the fixed navigation itself.                                          */
+.nav-lang .nav-dropdown-menu { left: auto; right: 0; min-width: 160px; }
+.nav-lang .nav-dropdown-trigger:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 860px) {
+    .nav-lang .nav-dropdown-menu { right: auto; min-width: 0; }
+    /* In the hamburger list the languages come first: who cannot read the
+       page should not have to scroll past it to change the language. */
+    .nav-lang { order: -1; }
+}
+.i18n-notice {
+    background: var(--bg-card);
+    border-left: 4px solid var(--accent);
+    border-radius: 0 8px 8px 0;
+    padding: 0.75rem 1.1rem;
+    margin: 0 0 1.5rem;
+    font-size: 0.9rem;
+    line-height: 1.5;
+    color: var(--text-muted);
+}
+.i18n-notice p { margin: 0; color: inherit; }
+/* Where the fixed Manual button is shown, it sits in the gap above the page's
+   first element: keep the notice, or a back link that opens the page, below
+   it. A heading keeps its own, larger top margin. */
+@media (max-width: 1199px) {
+    body:has(.doc-sidebar-toggle) .i18n-notice { margin-top: calc(var(--doc-sidebar-toggle-h) - 16px); }
+    body:has(.doc-sidebar-toggle) main > p:first-child { margin-top: calc(var(--doc-sidebar-toggle-h) - 16px); }
+}
+.i18n-notice-landing {
+    position: relative;
+    z-index: 1;
+    max-width: var(--max-width);
+    margin: calc(var(--nav-height) + 1rem) auto 0;
+    width: calc(100% - 3rem);
 }

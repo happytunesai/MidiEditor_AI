@@ -331,7 +331,7 @@
 <div class="hero">
 <pre id="ascii-logo" aria-label="MidiEditor AI"></pre>
 <p class="tagline" id="hero-tagline" style="opacity:0">Your complete guide to the AI-powered MIDI editor</p>
-    <span class="version-badge" id="hero-badge" style="opacity:0">v3.0.0 &middot; Manual</span>
+    <span class="version-badge" id="hero-badge" style="opacity:0">v3.1.0 &middot; Manual</span>
 
 <!-- Fake Chat Demo -->
 <div class="chat-demo" id="chat-demo">
@@ -656,7 +656,7 @@
 <h3><span class="icon"><img src="tools/ffxiv_fix.png" alt="Fix X|V" style="height:1.1em;vertical-align:middle;"></span> Fix X|V Channels</h3>
 <p class="card-desc">One-click deterministic FFXIV channel fixer - no AI needed. Sets up MidiBard2 channel mapping, program changes, and guitar variant switching.</p>
 <ul>
-<li><a href="ffxiv-channel-fixer.html#overview">&#x2699;&#xFE0F; How It Works (6-Step Algorithm)</a></li>
+<li><a href="ffxiv-channel-fixer.html#overview">&#x2699;&#xFE0F; How It Works (5-Step Algorithm)</a></li>
 <li><a href="ffxiv-channel-fixer.html#modes">&#x1F504; Rebuild vs Preserve Modes</a></li>
 <li><a href="ffxiv-channel-fixer.html#result">&#x2705; Result Summary</a></li>
 <li><a href="ffxiv-channel-fixer.html#before-after">&#x1F4F7; Before &amp; After</a></li>
@@ -1135,6 +1135,9 @@
     var statusBar = document.getElementById('chat-status');
     var statusDots = document.getElementById('status-dots');
     var statusText = document.getElementById('status-text');
+    // The texts the page starts with (translated on a language page).
+    var READY_TEXT = statusText.textContent;
+    var PLACEHOLDER_TEXT = chatInput.textContent;
     var modeSelect = document.getElementById('mode-select');
     var tokenDisplay = document.getElementById('token-display');
     var ffxivCheckbox = document.querySelector('.ffxiv-box input');
@@ -1183,7 +1186,7 @@
         if (msgTimer) clearInterval(msgTimer);
         statusBar.className = 'chat-status-bar ready';
         statusDots.textContent = '\u25CF';
-        statusText.textContent = 'Ready';
+        statusText.textContent = READY_TEXT;
     }
     function setProcessing() {
         statusBar.className = 'chat-status-bar processing';
@@ -1216,7 +1219,7 @@
 
     function addMsg(cls, text, cb) {
         if (cls === 'user') {
-            chatInput.textContent='Ask MidiPilot... (Enter to send, Shift+Enter for newline)';
+            chatInput.textContent=PLACEHOLDER_TEXT;
             chatInput.classList.add('placeholder');
             sendBtn.style.opacity = '0.4';
         }

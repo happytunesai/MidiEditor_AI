@@ -12493,7 +12493,7 @@ La cuota de GPU de tu cuenta de Hugging Face está agotada por ahora.</translati
     </message>
     <message>
         <source>Models whose name does not end in &quot;(native)&quot; run on these servers: by default the public Hugging Face Spaces, or a local copy of a Space (for example http://127.0.0.1:7861). With such a model the prompt material - the selection or the bars - is sent to that server. A model running on this PC sends nothing anywhere.</source>
-        <translation>Los modelos cuyo nombre no termina en “(native)” se ejecutan en estos servidores: por defecto los Spaces públicos de Hugging Face, o una copia local de un Space (por ejemplo http://127.0.0.1:7861). Con un modelo así, el material del prompt - la selección o los compases - se envía a ese servidor. Un modelo que se ejecuta en este PC no envía nada a ninguna parte.</translation>
+        <translation>Los modelos cuyo nombre no termina en “(nativo)” se ejecutan en estos servidores: por defecto los Spaces públicos de Hugging Face, o una copia local de un Space (por ejemplo http://127.0.0.1:7861). Con un modelo así, el material del prompt - la selección o los compases - se envía a ese servidor. Un modelo que se ejecuta en este PC no envía nada a ninguna parte.</translation>
     </message>
     <message>
         <source>midi-composer server:</source>

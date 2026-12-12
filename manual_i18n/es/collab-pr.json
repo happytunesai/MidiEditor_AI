@@ -1,0 +1,216 @@
+{
+  "language": "es",
+  "page": "collab-pr.html",
+  "segments": [
+    {
+      "source": "Async PR &amp; Smart-Paste Tokens | MidiEditor AI Manual",
+      "translation": "PR asíncrono y tokens de pegado inteligente | Manual de MidiEditor AI",
+      "context": "title"
+    },
+    {
+      "source": "Send a MIDI change-set as a smart-paste token. Recipient pastes Ctrl+V into MidiEditor and reviews each hunk before merging.",
+      "translation": "Envía un conjunto de cambios MIDI como token de pegado inteligente. Quien lo recibe pega con Ctrl+V en MidiEditor y revisa cada hunk antes de combinarlo.",
+      "context": "meta:description"
+    },
+    {
+      "source": "&#x1F4DD; Async PR &amp; Smart-Paste Tokens",
+      "translation": "&#x1F4DD; PR asíncrono y tokens de pegado inteligente",
+      "context": "h1"
+    },
+    {
+      "source": "Bundle a change-set into a single token, send it through any channel (Discord, email, file drop), and the recipient hits <code>Ctrl+V</code> in MidiEditor to review each hunk before merging. This is the simplest collab mode - no servers, no realtime, just text.",
+      "translation": "Reúne un conjunto de cambios en un único token, envíalo por cualquier canal (Discord, correo, un archivo compartido) y quien lo recibe pulsa <code>Ctrl+V</code> en MidiEditor para revisar cada hunk antes de combinarlo. Es el modo de colaboración más sencillo: sin servidores, sin tiempo real, solo texto.",
+      "context": "p"
+    },
+    {
+      "source": "Create PR dialog with message field and Copy token, Save bundle and Post to Discord buttons",
+      "translation": "Diálogo Crear PR con el campo de mensaje y los botones Copiar token, Guardar bundle y Publicar en Discord",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "The Create-PR dialog - pick title and message, then copy a single token to share.",
+      "translation": "El diálogo Crear PR: elige un título y un mensaje y copia después un único token para compartirlo.",
+      "context": "div"
+    },
+    {
+      "source": "PRs shine when realtime co-editing would be the wrong tool: an AI agent just generated a draft you want to look over before merging; a friend sent a few-bar suggestion you want to cherry-pick from; you're working across timezones and don't want to wait for the other side to be online. A PR is a snapshot of your changes since the last share - the recipient sees a per-hunk diff and chooses what to merge.",
+      "translation": "Los PR son lo más adecuado cuando la coedición en tiempo real sería la herramienta equivocada: un agente de IA acaba de generar un borrador que quieres revisar antes de combinarlo; un amigo te envió una sugerencia de unos pocos compases de la que quieres elegir partes; trabajas entre husos horarios y no quieres esperar a que el otro lado esté conectado. Un PR es una instantánea de tus cambios desde la última vez que compartiste: quien lo recibe ve un diff por hunk y elige qué combinar.",
+      "context": "p"
+    },
+    {
+      "source": "Compared to a Live Session, a PR is asynchronous, leaves no servers running, and gives the receiver explicit veto power on every change. For small back-and-forth changes between two people on the same network, a Live Session is faster; for larger reviewable change-sets, the PR flow is better.",
+      "translation": "En comparación con una sesión en vivo, un PR es asíncrono, no deja servidores en marcha y da a quien recibe poder de veto explícito sobre cada cambio. Para pequeños cambios de ida y vuelta entre dos personas de la misma red, una sesión en vivo es más rápida; para conjuntos de cambios más grandes y revisables, es mejor el flujo de PR.",
+      "context": "p"
+    },
+    {
+      "source": "Make some edits in your MIDI file, save it (so the changes are captured in the local commit history).",
+      "translation": "Haz algunas ediciones en tu archivo MIDI y guárdalo (así los cambios quedan registrados en el historial local de commits).",
+      "context": "li"
+    },
+    {
+      "source": "Open <em>Collab &rarr; Create PR&hellip;</em>. Pick a short title and an optional longer message describing what's in the change.",
+      "translation": "Abre <em>Colaboración &rarr; Crear PR&hellip;</em>. Elige un título corto y, si quieres, un mensaje más largo que describa qué hay en el cambio.",
+      "context": "li"
+    },
+    {
+      "source": "Click <em>Copy token</em>. The clipboard now holds a single string that fully encodes your change-set.",
+      "translation": "Haz clic en <em>Copiar token</em>. El portapapeles contiene ahora una única cadena que codifica por completo tu conjunto de cambios.",
+      "context": "li"
+    },
+    {
+      "source": "Paste the token into Discord, email, a chat, a text file - anywhere it'll reach the recipient.",
+      "translation": "Pega el token en Discord, en un correo, en un chat o en un archivo de texto: en cualquier sitio desde donde llegue a quien lo recibe.",
+      "context": "li"
+    },
+    {
+      "source": "The recipient opens MidiEditor with their copy of the file, hits <code>Ctrl+V</code> in the matrix view, and the Review dialog opens.",
+      "translation": "Quien lo recibe abre MidiEditor con su copia del archivo, pulsa <code>Ctrl+V</code> en la vista de matriz y se abre el diálogo de revisión.",
+      "context": "li"
+    },
+    {
+      "source": "Creating a PR",
+      "translation": "Crear un PR",
+      "context": "h2"
+    },
+    {
+      "source": "Open <em>Collab &rarr; Create PR&hellip;</em> after you've made and saved some edits. The dialog shows what'll be included (the commits and hunk counts since your last share), a message field, and a live size readout, with three ways to share:",
+      "translation": "Abre <em>Colaboración &rarr; Crear PR&hellip;</em> después de hacer y guardar algunas ediciones. El diálogo muestra lo que se incluirá (los commits y el número de hunks desde la última vez que compartiste), un campo de mensaje y un indicador de tamaño en directo, con tres formas de compartir:",
+      "context": "p"
+    },
+    {
+      "source": "<b>Copy token</b> - copies a single, self-contained smart-paste token (<code>midiedit-pr://v1:&lt;sessionId&gt;:inline:&hellip;</code>) to the clipboard. The recipient pastes it with <code>Ctrl+V</code> in the matrix view - no follow-up download. The size readout tells you when a token is small enough to drop straight into a Discord code block.",
+      "translation": "<b>Copiar token</b>: copia en el portapapeles un único token de pegado inteligente autónomo (<code>midiedit-pr://v1:&lt;sessionId&gt;:inline:&hellip;</code>). Quien lo recibe lo pega con <code>Ctrl+V</code> en la vista de matriz, sin descargas posteriores. El indicador de tamaño te dice cuándo un token es lo bastante pequeño como para ponerlo directamente en un bloque de código de Discord.",
+      "context": "li",
+      "hints": {
+        "Copy token": [
+          "Copiar token"
+        ]
+      }
+    },
+    {
+      "source": "<b>Save bundle&hellip;</b> - writes the change-set to a <code>.midiedit-pr.json</code> file you can attach to an email, drop in a shared folder, or keep next to the song. Best when a token is too long to paste into chat.",
+      "translation": "<b>Guardar bundle&hellip;</b>: escribe el conjunto de cambios en un archivo <code>.midiedit-pr.json</code> que puedes adjuntar a un correo, dejar en una carpeta compartida o guardar junto a la canción. Es lo mejor cuando un token es demasiado largo para pegarlo en un chat.",
+      "context": "li",
+      "hints": {
+        "Save bundle": [
+          "Guardar bundle"
+        ]
+      }
+    },
+    {
+      "source": "<b>Post to Discord</b> - sends the PR to your configured webhook channel as an embed, with the bundle uploaded as an attachment, so large change-sets travel as a file. Enabled only once a webhook URL is set, and posting is a deliberate click each time (never automatic). See the <a href=\"collab-settings.html#discord\">Discord webhook setting</a> for setup.",
+      "translation": "<b>Publicar en Discord</b>: envía el PR a tu canal de webhook configurado como un embed, con el bundle subido como adjunto, de modo que los conjuntos de cambios grandes viajan como archivo. Solo está activado cuando hay una URL de webhook definida, y publicar es siempre un clic deliberado (nunca automático). Consulta el <a href=\"collab-settings.html#discord\">ajuste del webhook de Discord</a> para configurarlo.",
+      "context": "li",
+      "hints": {
+        "Post to Discord": [
+          "Publicar en Discord"
+        ]
+      }
+    },
+    {
+      "source": "The PR's <em>scope</em> is automatically \"everything since your last share\" - the local commit history (sidecar file) is the source of truth. If you've shared 3 PRs already, the 4th covers only the changes since the 3rd.",
+      "translation": "El <em>alcance</em> del PR es automáticamente “todo desde la última vez que compartiste”: el historial local de commits (el archivo auxiliar) es la fuente de verdad. Si ya has compartido 3 PR, el cuarto solo cubre los cambios posteriores al tercero.",
+      "context": "p"
+    },
+    {
+      "source": "Receiving a PR",
+      "translation": "Recibir un PR",
+      "context": "h2"
+    },
+    {
+      "source": "Review PR dialog showing per-hunk cherry-pick checkboxes and a summary of additions, removals, and modifications",
+      "translation": "Diálogo Revisar PR con casillas de selección por hunk y un resumen de adiciones, eliminaciones y modificaciones",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "The Review dialog - check the hunks you want, leave the rest for now or never.",
+      "translation": "El diálogo de revisión: marca los hunks que quieras y deja el resto para más tarde o para nunca.",
+      "context": "div"
+    },
+    {
+      "source": "Copy a smart-paste token from anywhere - chat, mail, file. In MidiEditor, with your copy of the file open, press <code>Ctrl+V</code> while the matrix view has focus. The Review dialog opens automatically.",
+      "translation": "Copia un token de pegado inteligente desde cualquier sitio (chat, correo, archivo). En MidiEditor, con tu copia del archivo abierta, pulsa <code>Ctrl+V</code> mientras la vista de matriz tiene el foco. El diálogo de revisión se abre automáticamente.",
+      "context": "p"
+    },
+    {
+      "source": "The dialog lists every change as a hunk - events added, removed, or modified, grouped by track and channel. Each hunk has a checkbox; uncheck to skip. When you click <em>Apply</em>, only the selected hunks merge into your file as a single undo step. Anything you skipped stays in the bundle for next time (you can always paste the same token again to revisit them).",
+      "translation": "El diálogo enumera cada cambio como un hunk (eventos añadidos, eliminados o modificados, agrupados por pista y canal). Cada hunk tiene una casilla; desmárcala para omitirlo. Al hacer clic en <em>Aplicar</em>, solo los hunks seleccionados se combinan en tu archivo como un único paso de deshacer. Todo lo que omitiste se queda en el bundle para la próxima vez (siempre puedes volver a pegar el mismo token para retomarlos).",
+      "context": "p"
+    },
+    {
+      "source": "If the token's session ID doesn't match the file you have open, MidiEditor warns you with a \"PR is from a different session\" dialog - useful catch for \"I pasted into the wrong file\" cases.",
+      "translation": "Si el ID de sesión del token no coincide con el archivo que tienes abierto, MidiEditor te avisa con un diálogo de “el PR es de otra sesión”: una buena red de seguridad para los casos de “lo pegué en el archivo equivocado”.",
+      "context": "p"
+    },
+    {
+      "source": "Token formats",
+      "translation": "Formatos de token",
+      "context": "h2"
+    },
+    {
+      "source": "Both forms start with the unique <code>midiedit-pr://v1:</code> scheme so <code>Ctrl+V</code> can route them to the Review dialog instead of falling through to a normal paste:",
+      "translation": "Ambos formatos empiezan por el esquema único <code>midiedit-pr://v1:</code>, para que <code>Ctrl+V</code> pueda dirigirlos al diálogo de revisión en lugar de tratarlos como un pegado normal:",
+      "context": "p"
+    },
+    {
+      "source": "<code>midiedit-pr://v1:&lt;sessionId&gt;:inline:&lt;base64-zlib&gt;</code> - the bundle is encoded directly into the token. Roughly 1.4&times; the bundle's compressed size in characters.",
+      "translation": "<code>midiedit-pr://v1:&lt;sessionId&gt;:inline:&lt;base64-zlib&gt;</code>: el bundle se codifica directamente en el token. Aproximadamente 1,4&times; el tamaño comprimido del bundle, en caracteres.",
+      "context": "li"
+    },
+    {
+      "source": "<code>midiedit-pr://v1:&lt;sessionId&gt;:link:&lt;url&gt;</code> - the token holds only a URL pointing at the bundle file. The file itself must be reachable when the recipient pastes - otherwise the Review dialog reports a download error and the token is harmless to discard.",
+      "translation": "<code>midiedit-pr://v1:&lt;sessionId&gt;:link:&lt;url&gt;</code>: el token contiene solo una URL que apunta al archivo del bundle. El propio archivo debe ser accesible cuando quien lo recibe pegue; si no, el diálogo de revisión informa de un error de descarga y el token se puede descartar sin problema.",
+      "context": "li"
+    },
+    {
+      "source": "The recipient never has to know which form was used - the Review dialog handles both transparently.",
+      "translation": "Quien lo recibe nunca necesita saber qué formato se usó: el diálogo de revisión maneja ambos de forma transparente.",
+      "context": "p"
+    },
+    {
+      "source": "History tab",
+      "translation": "Pestaña Historial",
+      "context": "h2"
+    },
+    {
+      "source": "Collaboration history tab showing per-commit rows with author, message, and hunk count",
+      "translation": "Pestaña de historial de colaboración con filas por commit que muestran autor, mensaje y número de hunks",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "The Collaboration tab in the right side panel - one row per commit, expandable for per-hunk detail.",
+      "translation": "La pestaña Colaboración en el panel lateral derecho: una fila por commit, desplegable para ver el detalle por hunk.",
+      "context": "div"
+    },
+    {
+      "source": "The <em>Collaboration</em> tab (right side panel, next to Tracks / Channels / Protocol / Event) shows every commit on the current file's local history. Each row is one save: timestamp, author, hunk counts. Expanding a row reveals the per-hunk summary - useful for verifying a PR's contents before sharing it, or for understanding how the file got into its current state after a few merges.",
+      "translation": "La pestaña <em>Colaboración</em> (panel lateral derecho, junto a Pistas / Canales / Protocolo / Evento) muestra todos los commits del historial local del archivo actual. Cada fila es un guardado: marca de tiempo, autor y número de hunks. Al expandir una fila se ve el resumen por hunk, algo útil para comprobar el contenido de un PR antes de compartirlo o para entender cómo llegó el archivo a su estado actual tras varias combinaciones.",
+      "context": "p"
+    },
+    {
+      "source": "The history lives in a small <code>.midiedit-collab.json</code> sidecar file next to the <code>.mid</code>. Sharing the sidecar is optional - in a Live Session it gets shipped automatically; in async PRs the bundle carries only the slice you chose.",
+      "translation": "El historial vive en un pequeño archivo auxiliar <code>.midiedit-collab.json</code> junto al <code>.mid</code>. Compartir el archivo auxiliar es opcional: en una sesión en vivo se envía automáticamente; en los PR asíncronos, el bundle lleva solo el fragmento que elegiste.",
+      "context": "p"
+    },
+    {
+      "source": "<b>\"Token doesn't start with <code>midiedit-pr://v1:</code>\"</b> - the token had surrounding whitespace, line breaks, or markdown backticks (e.g. when pasted from a Discord code block). MidiEditor auto-trims those before checking, so pasting <code>```midiedit-pr://v1:...```</code> works as well as the bare token. If you still see this, the source copy lost characters - ask the sender to re-share.",
+      "translation": "<b>“El token no empieza por <code>midiedit-pr://v1:</code>”</b>: el token tenía espacios en blanco alrededor, saltos de línea o acentos graves de markdown (por ejemplo, al pegarlo desde un bloque de código de Discord). MidiEditor los recorta automáticamente antes de comprobarlo, así que pegar <code>```midiedit-pr://v1:...```</code> funciona igual que el token sin más. Si sigues viendo este mensaje, la copia de origen perdió caracteres: pide a quien lo envió que lo vuelva a compartir.",
+      "context": "li"
+    },
+    {
+      "source": "<b>\"PR is from a different session\"</b> - the file you have open isn't the same logical file the PR was created from. Open the right file (or accept that you're cross-merging with the warning's context).",
+      "translation": "<b>“El PR es de otra sesión”</b>: el archivo que tienes abierto no es el mismo archivo lógico a partir del cual se creó el PR. Abre el archivo correcto (o asume que estás combinando entre archivos distintos, con el contexto del aviso).",
+      "context": "li"
+    },
+    {
+      "source": "<b>\"Could not decode the smart-paste token\"</b> - truncated payload (the token got cut off in transit, e.g. by a 2000-char chat limit). Ask the sender to use the link-token form instead.",
+      "translation": "<b>“No se pudo decodificar el token de pegado inteligente”</b>: carga útil truncada (el token se cortó por el camino, por ejemplo por un límite de 2000 caracteres del chat). Pide a quien lo envió que use el formato de token de enlace.",
+      "context": "li"
+    },
+    {
+      "source": "<b>\"Cherry-pick failed\"</b> - one of the hunks couldn't find its target event in the current file (likely the file already moved past the PR's parent commit through other edits). The bundle stays valid; try again after pulling other changes, or only check the hunks that still apply.",
+      "translation": "<b>“Falló la selección de hunks”</b>: uno de los hunks no encontró su evento de destino en el archivo actual (probablemente el archivo ya avanzó más allá del commit padre del PR por otras ediciones). El bundle sigue siendo válido; inténtalo de nuevo después de traer otros cambios, o marca solo los hunks que todavía se aplican.",
+      "context": "li"
+    }
+  ]
+}

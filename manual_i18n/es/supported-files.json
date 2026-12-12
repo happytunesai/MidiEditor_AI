@@ -1,0 +1,1106 @@
+{
+  "language": "es",
+  "page": "supported-files.html",
+  "segments": [
+    {
+      "source": "Supported Files | MidiEditor AI Manual",
+      "translation": "Archivos compatibles | Manual de MidiEditor AI",
+      "context": "title"
+    },
+    {
+      "source": "&#x1F4C2; Supported Files",
+      "translation": "&#x1F4C2; Archivos compatibles",
+      "context": "h1"
+    },
+    {
+      "source": "MidiEditor AI can natively open <b>six file-format families</b>: standard MIDI, Guitar Pro tablature, MML / 3MLE text scores, MusicXML scores, MuseScore project files, and Commodore 64 SID tunes. Non-MIDI formats are converted to MIDI on-the-fly with tempo, time signature, key signature, and instrument mapping preserved - no external converter or third-party software required.",
+      "translation": "MidiEditor AI puede abrir de forma nativa <b>seis familias de formatos de archivo</b>: MIDI estándar, tablaturas de Guitar Pro, partituras de texto MML / 3MLE, partituras MusicXML, archivos de proyecto de MuseScore y melodías SID de Commodore 64. Los formatos que no son MIDI se convierten a MIDI al vuelo, conservando el tempo, la indicación de compás, la armadura y la asignación de instrumentos, sin ningún conversor externo ni software de terceros.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F4C2; <b>Open via:</b> <b>File &rarr; Open</b> (Ctrl+O). The file dialog accepts every format below. Format detection is <b>header-based</b> for Guitar Pro and content-based for MusicXML/MuseScore, so even misnamed extensions usually still work.",
+      "translation": "&#x1F4C2; <b>Abrir mediante:</b> <b>Archivo &rarr; Abrir</b> (Ctrl+O). El cuadro de diálogo de archivos acepta todos los formatos que se indican abajo. La detección del formato se basa en el <b>encabezado</b> para Guitar Pro y en el contenido para MusicXML/MuseScore, así que normalmente funcionan incluso las extensiones mal puestas.",
+      "context": "p",
+      "hints": {
+        "File": [
+          "Archivo"
+        ],
+        "Open": [
+          "Abrir"
+        ]
+      }
+    },
+    {
+      "source": "Format Overview",
+      "translation": "Resumen de formatos",
+      "context": "h2"
+    },
+    {
+      "source": "&#x1F3B5; MIDI",
+      "translation": "&#x1F3B5; MIDI",
+      "context": "div>a>strong, h2"
+    },
+    {
+      "source": ".mid &middot; .midi",
+      "translation": ".mid &middot; .midi",
+      "context": "div>a>span"
+    },
+    {
+      "source": "&#x1F3B8; Guitar Pro",
+      "translation": "&#x1F3B8; Guitar Pro",
+      "context": "div>a>strong"
+    },
+    {
+      "source": ".gp .gp3 .gp4 .gp5 .gpx .gtp",
+      "translation": ".gp .gp3 .gp4 .gp5 .gpx .gtp",
+      "context": "div>a>span"
+    },
+    {
+      "source": "&#x1F4DD; MML / 3MLE",
+      "translation": "&#x1F4DD; MML / 3MLE",
+      "context": "div>a>strong, h2"
+    },
+    {
+      "source": ".mml &middot; .3mle",
+      "translation": ".mml &middot; .3mle",
+      "context": "div>a>span"
+    },
+    {
+      "source": "&#x1F3BC; MusicXML",
+      "translation": "&#x1F3BC; MusicXML",
+      "context": "div>a>strong, h2"
+    },
+    {
+      "source": ".musicxml &middot; .xml &middot; .mxl",
+      "translation": ".musicxml &middot; .xml &middot; .mxl",
+      "context": "div>a>span"
+    },
+    {
+      "source": "&#x1F3BB; MuseScore",
+      "translation": "&#x1F3BB; MuseScore",
+      "context": "div>a>strong, h2"
+    },
+    {
+      "source": ".mscz &middot; .mscx",
+      "translation": ".mscz &middot; .mscx",
+      "context": "div>a>span"
+    },
+    {
+      "source": "&#x1F579;&#xFE0F; Commodore 64 / SID",
+      "translation": "&#x1F579;&#xFE0F; Commodore 64 / SID",
+      "context": "div>a>strong"
+    },
+    {
+      "source": ".sid",
+      "translation": ".sid",
+      "context": "div>a>span"
+    },
+    {
+      "source": "Family",
+      "translation": "Familia",
+      "context": "th"
+    },
+    {
+      "source": "Extensions",
+      "translation": "Extensiones",
+      "context": "th"
+    },
+    {
+      "source": "Source",
+      "translation": "Origen",
+      "context": "th"
+    },
+    {
+      "source": "Conversion",
+      "translation": "Conversión",
+      "context": "th"
+    },
+    {
+      "source": "Save back as",
+      "translation": "Guardar de nuevo como",
+      "context": "th"
+    },
+    {
+      "source": "MIDI",
+      "translation": "MIDI",
+      "context": "td>b"
+    },
+    {
+      "source": "Native - Standard MIDI File",
+      "translation": "Nativo - archivo MIDI estándar",
+      "context": "td"
+    },
+    {
+      "source": "None (loaded directly)",
+      "translation": "Ninguna (se carga directamente)",
+      "context": "td"
+    },
+    {
+      "source": "Guitar Pro",
+      "translation": "Guitar Pro",
+      "context": "td>b"
+    },
+    {
+      "source": "Guitar Pro 1-8",
+      "translation": "Guitar Pro 1-8",
+      "context": "td"
+    },
+    {
+      "source": "Tab &rarr; MIDI on open",
+      "translation": "Tablatura &rarr; MIDI al abrir",
+      "context": "td"
+    },
+    {
+      "source": "MML / 3MLE",
+      "translation": "MML / 3MLE",
+      "context": "td>b"
+    },
+    {
+      "source": "Music Macro Language / 3MLE text scores",
+      "translation": "Music Macro Language / partituras de texto 3MLE",
+      "context": "td"
+    },
+    {
+      "source": "MML &rarr; MIDI on open",
+      "translation": "MML &rarr; MIDI al abrir",
+      "context": "td"
+    },
+    {
+      "source": "MusicXML",
+      "translation": "MusicXML",
+      "context": "td>b"
+    },
+    {
+      "source": "Finale, Sibelius, MuseScore, Dorico, etc.",
+      "translation": "Finale, Sibelius, MuseScore, Dorico, etc.",
+      "context": "td"
+    },
+    {
+      "source": "Score &rarr; MIDI on open",
+      "translation": "Partitura &rarr; MIDI al abrir",
+      "context": "td"
+    },
+    {
+      "source": "MuseScore",
+      "translation": "MuseScore",
+      "context": "td>b"
+    },
+    {
+      "source": "MuseScore 3 / 4",
+      "translation": "MuseScore 3 / 4",
+      "context": "td"
+    },
+    {
+      "source": "C64 SID tunes (PSID / RSID)",
+      "translation": "Melodías SID de C64 (PSID / RSID)",
+      "context": "td"
+    },
+    {
+      "source": "SID &rarr; MIDI on open",
+      "translation": "SID &rarr; MIDI al abrir",
+      "context": "td"
+    },
+    {
+      "source": "&#x26A0;&#xFE0F; <b>Import converts to MIDI:</b> opened files are converted to MIDI in memory and the original Guitar Pro / MML / MusicXML / MuseScore / SID document is never modified. For notation, MidiEditor AI can <b>export to MusicXML</b> (<b>File &rarr; Export MusicXML&hellip;</b>) - openable in MuseScore, Finale, Sibelius and Dorico. Because MIDI doesn't store notation, the score is reconstructed (note values, rests, ties, chords, key spelling) rather than round-tripped byte-for-byte.",
+      "translation": "&#x26A0;&#xFE0F; <b>La importación convierte a MIDI:</b> los archivos abiertos se convierten a MIDI en memoria y el documento original de Guitar Pro / MML / MusicXML / MuseScore / SID nunca se modifica. Para notación, MidiEditor AI puede <b>exportar a MusicXML</b> (<b>Archivo &rarr; Exportar MusicXML&hellip;</b>), que se puede abrir en MuseScore, Finale, Sibelius y Dorico. Como MIDI no guarda notación, la partitura se reconstruye (valores de las notas, silencios, ligaduras, acordes, grafía de la tonalidad) en lugar de recuperarse byte a byte.",
+      "context": "p",
+      "hints": {
+        "File": [
+          "Archivo"
+        ],
+        "Export MusicXML": [
+          "Exportar MusicXML"
+        ]
+      }
+    },
+    {
+      "source": "&#x1F4BE; <b>Saving an imported file:</b> these formats can only be read, not written back - a MIDI editor saves Standard MIDI bytes, which a <code>.sid</code>, <code>.gp5</code> or <code>.musicxml</code> can't hold. So pressing <b>Save</b> (Ctrl+S) on a freshly imported file shows a short notice and opens <b>Save As</b> instead, pre-filled with the original song name and a <code>.mid</code> extension - your original file on disk is never overwritten. Once it has been saved as <code>.mid</code>, Save works normally from then on.",
+      "translation": "&#x1F4BE; <b>Guardar un archivo importado:</b> estos formatos solo se pueden leer, no volver a escribir: un editor MIDI guarda bytes de MIDI estándar, que un <code>.sid</code>, un <code>.gp5</code> o un <code>.musicxml</code> no pueden contener. Por eso, al pulsar <b>Guardar</b> (Ctrl+S) en un archivo recién importado, aparece un breve aviso y se abre <b>Guardar como</b>, con el nombre original de la canción y la extensión <code>.mid</code> ya rellenados; tu archivo original en el disco nunca se sobrescribe. Una vez guardado como <code>.mid</code>, Guardar funciona con normalidad a partir de ese momento.",
+      "context": "p",
+      "hints": {
+        "Save": [
+          "Guardar"
+        ],
+        "Save As": [
+          "Guardar como"
+        ]
+      }
+    },
+    {
+      "source": "&#x1F4E5; Opening a file by dropping it",
+      "translation": "&#x1F4E5; Abrir un archivo soltándolo",
+      "context": "h2"
+    },
+    {
+      "source": "Drag a file from your file manager onto the editor. While you drag, a card over the editor says what a drop does: <b>Drop to open</b> for a MIDI file or one of the formats above (it opens in a new tab), <b>Drop to transcribe</b> for a recording (it goes to the <a href=\"transcribe.html\">Transcribe</a> tab), and a red card for a file the editor does not open - a PDF or a video, for example. Such a file is not opened; the status line names the formats the editor opens. With the editor split into two groups, the card covers the group the file opens in (see <a href=\"editor-groups.html\">Editor Groups</a>). Only the first of several dropped files opens.",
+      "translation": "Arrastra un archivo desde tu administrador de archivos hasta el editor. Mientras arrastras, una tarjeta sobre el editor indica lo que hace soltarlo: <b>Suelta para abrir</b> para un archivo MIDI o uno de los formatos anteriores (se abre en una pestaña nueva), <b>Suelta para transcribir</b> para una grabación (va a la pestaña <a href=\"transcribe.html\">Transcribe</a>) y una tarjeta roja para un archivo que el editor no abre, por ejemplo un PDF o un vídeo. Ese archivo no se abre; la línea de estado nombra los formatos que abre el editor. Con el editor dividido en dos grupos, la tarjeta cubre el grupo en el que se abre el archivo (consulta <a href=\"editor-groups.html\">Grupos de editores</a>). Solo se abre el primero de varios archivos soltados.",
+      "context": "p",
+      "hints": {
+        "Drop to open": [
+          "Suelta para abrir"
+        ],
+        "Drop to transcribe": [
+          "Suelta para transcribir"
+        ]
+      }
+    },
+    {
+      "source": "The drop card over the editor: Drop to open, a MIDI file, opens in a new tab",
+      "translation": "La tarjeta sobre el editor: Suelta para abrir, un archivo MIDI, se abre en una pestaña nueva",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "The drop card over the editor: Drop to transcribe, a WAV file, the recording goes to the Transcribe tab",
+      "translation": "La tarjeta sobre el editor: Suelta para transcribir, un archivo WAV, la grabación va a la pestaña Transcribe",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "The red drop card over the editor: This file type cannot be opened, a video file, with the formats the editor opens",
+      "translation": "La tarjeta roja sobre el editor: Este tipo de archivo no se puede abrir, un archivo de vídeo, con los formatos que abre el editor",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "A MIDI file opens in a new tab, a recording goes to Transcribe, and a video is turned down with the list of formats.",
+      "translation": "Un archivo MIDI se abre en una pestaña nueva, una grabación va a Transcribe y un vídeo se rechaza con la lista de formatos.",
+      "context": "p"
+    },
+    {
+      "source": "The native format. Loaded and saved directly without conversion.",
+      "translation": "El formato nativo. Se carga y se guarda directamente, sin conversión.",
+      "context": "p"
+    },
+    {
+      "source": "Standard MIDI File (SMF) format 0 and format 1",
+      "translation": "Formato 0 y formato 1 de Standard MIDI File (SMF)",
+      "context": "td"
+    },
+    {
+      "source": "Tracks",
+      "translation": "Pistas",
+      "context": "th"
+    },
+    {
+      "source": "Up to 32, mapped to 19 channels (16 standard + 3 meta)",
+      "translation": "Hasta 32, asignadas a 19 canales (16 estándar + 3 meta)",
+      "context": "td"
+    },
+    {
+      "source": "Editing",
+      "translation": "Edición",
+      "context": "th"
+    },
+    {
+      "source": "Full read/write - everything MidiEditor AI does ultimately works on MIDI in memory",
+      "translation": "Lectura y escritura completas: todo lo que hace MidiEditor AI acaba funcionando sobre MIDI en memoria",
+      "context": "td"
+    },
+    {
+      "source": "&#x1F3B8; Guitar Pro (GP1-GP8)",
+      "translation": "&#x1F3B8; Guitar Pro (GP1-GP8)",
+      "context": "h2"
+    },
+    {
+      "source": "MidiEditor AI natively opens every Guitar Pro format released between 1993 and 2024. Files are converted to MIDI on-the-fly with tempo, time signature, key signature, tuning, and instrument mapping preserved.",
+      "translation": "MidiEditor AI abre de forma nativa todos los formatos de Guitar Pro publicados entre 1993 y 2024. Los archivos se convierten a MIDI al vuelo, conservando el tempo, la indicación de compás, la armadura, la afinación y la asignación de instrumentos.",
+      "context": "p"
+    },
+    {
+      "source": "Supported GP Formats",
+      "translation": "Formatos de GP compatibles",
+      "context": "h3"
+    },
+    {
+      "source": "Version Range",
+      "translation": "Rango de versiones",
+      "context": "th"
+    },
+    {
+      "source": "Parser",
+      "translation": "Analizador",
+      "context": "th"
+    },
+    {
+      "source": "Encoding",
+      "translation": "Codificación",
+      "context": "th"
+    },
+    {
+      "source": "GP1",
+      "translation": "GP1",
+      "context": "td>b"
+    },
+    {
+      "source": "Gp12Parser",
+      "translation": "Gp12Parser",
+      "context": "td, td>b"
+    },
+    {
+      "source": "Binary (DOS, French header &ldquo;GUITARE&rdquo;)",
+      "translation": "Binario (DOS, encabezado en francés &ldquo;GUITARE&rdquo;)",
+      "context": "td"
+    },
+    {
+      "source": "GP2",
+      "translation": "GP2",
+      "context": "td>b"
+    },
+    {
+      "source": "Binary (DOS, adds triplet feel, repeats, capo)",
+      "translation": "Binario (DOS, añade swing de tresillos, repeticiones, cejilla)",
+      "context": "td"
+    },
+    {
+      "source": "GP3",
+      "translation": "GP3",
+      "context": "td>b"
+    },
+    {
+      "source": "Gp345Parser",
+      "translation": "Gp345Parser",
+      "context": "td, td>b"
+    },
+    {
+      "source": "Binary",
+      "translation": "Binario",
+      "context": "td"
+    },
+    {
+      "source": "GP4",
+      "translation": "GP4",
+      "context": "td>b"
+    },
+    {
+      "source": "Binary (adds lyrics, RSE, key signatures)",
+      "translation": "Binario (añade letras, RSE, armaduras)",
+      "context": "td"
+    },
+    {
+      "source": "GP5",
+      "translation": "GP5",
+      "context": "td>b"
+    },
+    {
+      "source": "Binary (adds RSE2, extended note effects)",
+      "translation": "Binario (añade RSE2, efectos de nota ampliados)",
+      "context": "td"
+    },
+    {
+      "source": "GP6 / GPX",
+      "translation": "GP6 / GPX",
+      "context": "td>b"
+    },
+    {
+      "source": "Gp678Parser",
+      "translation": "Gp678Parser",
+      "context": "td, td>b"
+    },
+    {
+      "source": "BCFZ-compressed GPIF XML",
+      "translation": "XML GPIF comprimido con BCFZ",
+      "context": "td"
+    },
+    {
+      "source": "GP7 / GP8",
+      "translation": "GP7 / GP8",
+      "context": "td>b"
+    },
+    {
+      "source": "ZIP-packaged GPIF XML",
+      "translation": "XML GPIF empaquetado en ZIP",
+      "context": "td"
+    },
+    {
+      "source": "A Brief History of Guitar Pro",
+      "translation": "Breve historia de Guitar Pro",
+      "context": "h3"
+    },
+    {
+      "source": "<b>GP1</b> released as a DOS application in France. Binary format with a French header (&ldquo;FICHIER GUITARE&rdquo;). Basic tablature storage for guitar tracks.",
+      "translation": "<b>GP1</b> salió como aplicación de DOS en Francia. Formato binario con un encabezado en francés (&ldquo;FICHIER GUITARE&rdquo;). Almacenamiento básico de tablaturas para pistas de guitarra.",
+      "context": "div>span"
+    },
+    {
+      "source": "<b>GP2</b> adds triplet feel, repeat markers, and capo support. Still a DOS binary format.",
+      "translation": "<b>GP2</b> añade swing de tresillos, marcadores de repetición y compatibilidad con cejilla. Sigue siendo un formato binario de DOS.",
+      "context": "div>span"
+    },
+    {
+      "source": "<b>GP3</b> moves to Windows. New binary format (<code>.gp3</code>) with multi-track support, tempo changes, and text annotations.",
+      "translation": "<b>GP3</b> pasa a Windows. Nuevo formato binario (<code>.gp3</code>) con compatibilidad con varias pistas, cambios de tempo y anotaciones de texto.",
+      "context": "div>span"
+    },
+    {
+      "source": "<b>GP4</b> adds lyrics, Realistic Sound Engine (RSE), and key signatures. Format mostly backward-compatible with GP3.",
+      "translation": "<b>GP4</b> añade letras, el Realistic Sound Engine (RSE) y armaduras. Formato en su mayor parte compatible hacia atrás con GP3.",
+      "context": "div>span"
+    },
+    {
+      "source": "<b>GP5</b> introduces RSE2 with real instrument samples, tablature for bass/banjo/drums, and extended note effects (slides, hammer-on, tremolo bar).",
+      "translation": "<b>GP5</b> introduce RSE2 con muestras de instrumentos reales, tablatura para bajo/banjo/batería y efectos de nota ampliados (deslizamientos, ligados, barra de trémolo).",
+      "context": "div>span"
+    },
+    {
+      "source": "<b>GP6</b> completely new format: GPIF XML compressed with the proprietary <b>BCFZ</b> algorithm (custom bit-level LZ77, <i>not</i> zlib). Extension changes to <code>.gpx</code>.",
+      "translation": "<b>GP6</b> es un formato completamente nuevo: XML GPIF comprimido con el algoritmo propietario <b>BCFZ</b> (LZ77 personalizado a nivel de bits, <i>no</i> zlib). La extensión pasa a ser <code>.gpx</code>.",
+      "context": "div>span"
+    },
+    {
+      "source": "<b>GP7</b> switches from BCFZ to standard <b>ZIP</b> packaging around the same GPIF XML. Extension becomes <code>.gp</code>.",
+      "translation": "<b>GP7</b> cambia de BCFZ al empaquetado estándar <b>ZIP</b> en torno al mismo XML GPIF. La extensión pasa a ser <code>.gp</code>.",
+      "context": "div>span"
+    },
+    {
+      "source": "<b>GP8</b> continues the ZIP+XML format with minor schema additions. Same <code>.gp</code> extension.",
+      "translation": "<b>GP8</b> continúa con el formato ZIP+XML con pequeñas ampliaciones del esquema. Misma extensión <code>.gp</code>.",
+      "context": "div>span"
+    },
+    {
+      "source": "Header-Based Format Detection",
+      "translation": "Detección del formato por el encabezado",
+      "context": "h3"
+    },
+    {
+      "source": "MidiEditor AI does <b>not</b> rely on the file extension to determine the GP format. Instead, it reads the <b>magic bytes</b> at the start of each file:",
+      "translation": "MidiEditor AI <b>no</b> se basa en la extensión del archivo para determinar el formato de GP. En su lugar, lee los <b>bytes mágicos</b> al principio de cada archivo:",
+      "context": "p"
+    },
+    {
+      "source": "Detection Method",
+      "translation": "Método de detección",
+      "context": "th"
+    },
+    {
+      "source": "GP1 / GP2",
+      "translation": "GP1 / GP2",
+      "context": "td>b"
+    },
+    {
+      "source": "Header string: <code>FICHIER GUITAR PRO v1</code> or <code>v2</code> (French)",
+      "translation": "Cadena de encabezado: <code>FICHIER GUITAR PRO v1</code> o <code>v2</code> (en francés)",
+      "context": "td"
+    },
+    {
+      "source": "GP3 / GP4 / GP5",
+      "translation": "GP3 / GP4 / GP5",
+      "context": "td>b"
+    },
+    {
+      "source": "Header string: <code>FICHIER GUITAR PRO v3</code>, <code>v4</code>, or",
+      "translation": "Cadena de encabezado: <code>FICHIER GUITAR PRO v3</code>, <code>v4</code> o",
+      "context": "td"
+    },
+    {
+      "source": "GP6 (BCFZ)",
+      "translation": "GP6 (BCFZ)",
+      "context": "td>b"
+    },
+    {
+      "source": "Magic bytes: <code>BCFZ</code> at offset 0",
+      "translation": "Bytes mágicos: <code>BCFZ</code> en el desplazamiento 0",
+      "context": "td"
+    },
+    {
+      "source": "GP7 / GP8 (ZIP)",
+      "translation": "GP7 / GP8 (ZIP)",
+      "context": "td>b"
+    },
+    {
+      "source": "ZIP header <code>PK\\x03\\x04</code> containing <code>Content/score.gpif</code>",
+      "translation": "Encabezado ZIP <code>PK\\x03\\x04</code> que contiene <code>Content/score.gpif</code>",
+      "context": "td"
+    },
+    {
+      "source": "What Gets Converted",
+      "translation": "Qué se convierte",
+      "context": "h3"
+    },
+    {
+      "source": "&#x1F3B5; Notes &amp; Tabs",
+      "translation": "&#x1F3B5; Notas y tablaturas",
+      "context": "h4"
+    },
+    {
+      "source": "String/fret tablature is converted to MIDI note numbers using the track&rsquo;s tuning. Note velocity, duration, and timing are preserved.",
+      "translation": "La tablatura de cuerda/traste se convierte en números de nota MIDI usando la afinación de la pista. La velocity, la duración y el tiempo de las notas se conservan.",
+      "context": "p"
+    },
+    {
+      "source": "&#x23F1;&#xFE0F; Tempo",
+      "translation": "&#x23F1;&#xFE0F; Tempo",
+      "context": "h4"
+    },
+    {
+      "source": "Tempo changes (BPM markers) are inserted as MIDI tempo meta events at the correct tick positions.",
+      "translation": "Los cambios de tempo (marcadores de BPM) se insertan como eventos meta de tempo MIDI en las posiciones de tick correctas.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F3BC; Time Signature",
+      "translation": "&#x1F3BC; Indicación de compás",
+      "context": "h4"
+    },
+    {
+      "source": "Time signature changes (e.g., 4/4 &rarr; 6/8) are extracted per measure and inserted as MIDI time signature meta events.",
+      "translation": "Los cambios de indicación de compás (p. ej., 4/4 &rarr; 6/8) se extraen por compás y se insertan como eventos meta de indicación de compás MIDI.",
+      "context": "p"
+    },
+    {
+      "source": "&#x266D; Key Signature",
+      "translation": "&#x266D; Armadura",
+      "context": "h4"
+    },
+    {
+      "source": "Key signature markers (GP4+) are converted to MIDI key signature meta events with correct sharps/flats and major/minor mode.",
+      "translation": "Los marcadores de armadura (GP4+) se convierten en eventos meta de armadura MIDI con los sostenidos/bemoles correctos y el modo mayor/menor.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F3B8; Instruments",
+      "translation": "&#x1F3B8; Instrumentos",
+      "context": "h4"
+    },
+    {
+      "source": "Guitar Pro instrument assignments are mapped to <b>General MIDI program numbers</b>. Track names are preserved. Each track gets its own MIDI channel.",
+      "translation": "Las asignaciones de instrumentos de Guitar Pro se asignan a <b>números de programa de General MIDI</b>. Los nombres de pista se conservan. Cada pista recibe su propio canal MIDI.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F3A4; Effects",
+      "translation": "&#x1F3A4; Efectos",
+      "context": "h4"
+    },
+    {
+      "source": "Bends, slides, hammer-on/pull-off, vibrato, and harmonics are converted to MIDI pitch bend and controller events where possible.",
+      "translation": "Los bends, deslizamientos, ligados (hammer-on/pull-off), vibrato y armónicos se convierten, cuando es posible, en eventos de pitch bend y de controlador MIDI.",
+      "context": "p"
+    },
+    {
+      "source": "Parser Architecture",
+      "translation": "Arquitectura del analizador",
+      "context": "h3"
+    },
+    {
+      "source": "Formats",
+      "translation": "Formatos",
+      "context": "th"
+    },
+    {
+      "source": "Approach",
+      "translation": "Enfoque",
+      "context": "th"
+    },
+    {
+      "source": "GP1, GP2",
+      "translation": "GP1, GP2",
+      "context": "td"
+    },
+    {
+      "source": "Sequential binary reading of DOS-era format. Ported from TuxGuitar&rsquo;s Java reference implementation (<code>GP1InputStream</code>, <code>GP2InputStream</code>).",
+      "translation": "Lectura binaria secuencial del formato de la era de DOS. Portado desde la implementación de referencia en Java de TuxGuitar (<code>GP1InputStream</code>, <code>GP2InputStream</code>).",
+      "context": "td"
+    },
+    {
+      "source": "GP3, GP4, GP5",
+      "translation": "GP3, GP4, GP5",
+      "context": "td"
+    },
+    {
+      "source": "Inheritance chain: <code>Gp3Parser</code> &rarr; <code>Gp4Parser</code> &rarr; <code>Gp5Parser</code>. Each subclass adds version-specific fields.",
+      "translation": "Cadena de herencia: <code>Gp3Parser</code> &rarr; <code>Gp4Parser</code> &rarr; <code>Gp5Parser</code>. Cada subclase añade los campos propios de su versión.",
+      "context": "td"
+    },
+    {
+      "source": "GP6, GP7, GP8",
+      "translation": "GP6, GP7, GP8",
+      "context": "td"
+    },
+    {
+      "source": "First decompresses the container (BCFZ or ZIP), then parses the GPIF XML document. DOM-based XML traversal extracts scores, tracks, bars, voices, beats, and notes.",
+      "translation": "Primero descomprime el contenedor (BCFZ o ZIP) y después analiza el documento XML GPIF. Un recorrido XML basado en DOM extrae partituras, pistas, compases, voces, pulsos y notas.",
+      "context": "td"
+    },
+    {
+      "source": "Guitar Pro Tips",
+      "translation": "Consejos sobre Guitar Pro",
+      "context": "h3"
+    },
+    {
+      "source": "<b>Large files:</b> GP files with 200+ measures import in under a second. The parser is single-pass and lightweight.",
+      "translation": "<b>Archivos grandes:</b> los archivos GP con más de 200 compases se importan en menos de un segundo. El analizador es de una sola pasada y ligero.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Missing instruments:</b> If a Guitar Pro instrument has no GM equivalent, it falls back to <b>Acoustic Grand Piano</b> (program 0). You can reassign it manually in the Track Editor.",
+      "translation": "<b>Instrumentos que faltan:</b> si un instrumento de Guitar Pro no tiene equivalente en GM, se usa como alternativa el <b>Piano de cola acústico</b> (programa 0). Puedes reasignarlo a mano en el editor de pistas.",
+      "context": "li",
+      "hints": {
+        "Acoustic Grand Piano": [
+          "Piano de cola acústico"
+        ]
+      }
+    },
+    {
+      "source": "<b>Drum tracks:</b> Guitar Pro drum tracks are mapped to MIDI Channel 9 with GM percussion mapping.",
+      "translation": "<b>Pistas de batería:</b> las pistas de batería de Guitar Pro se asignan al canal MIDI 9 con la asignación de percusión GM.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Effects accuracy:</b> Bends and slides are approximated using MIDI pitch bend. Complex GP effects like palm muting or natural harmonics have no direct MIDI equivalent and are omitted.",
+      "translation": "<b>Precisión de los efectos:</b> los bends y los deslizamientos se aproximan con pitch bend MIDI. Los efectos complejos de GP, como el palm muting o los armónicos naturales, no tienen un equivalente MIDI directo y se omiten.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Repeat sections:</b> Repeat markers in GP2+ files are unrolled during import - the resulting MIDI contains the fully expanded arrangement.",
+      "translation": "<b>Secciones repetidas:</b> los marcadores de repetición de los archivos GP2+ se desenrollan durante la importación; el MIDI resultante contiene el arreglo completamente expandido.",
+      "context": "li"
+    },
+    {
+      "source": "MML (Music Macro Language) is a compact text notation that writes melodies as letters, octave shifts, and length numbers. MidiEditor AI imports both plain MML and the <b>3MLE</b> multi-track project format, converting the text score to MIDI on open.",
+      "translation": "MML (Music Macro Language) es una notación de texto compacta que escribe las melodías con letras, cambios de octava y números de duración. MidiEditor AI importa tanto MML sencillo como el formato de proyecto multipista <b>3MLE</b>, y convierte la partitura de texto a MIDI al abrirla.",
+      "context": "p"
+    },
+    {
+      "source": "Music Macro Language text score &middot; 3MLE multi-track project",
+      "translation": "Partitura de texto Music Macro Language &middot; proyecto multipista 3MLE",
+      "context": "td"
+    },
+    {
+      "source": "Format detection",
+      "translation": "Detección del formato",
+      "context": "th"
+    },
+    {
+      "source": "Files ending in <code>.3mle</code>, or text containing a <code>[Settings]</code> section, are read as 3MLE; everything else is read as plain MML",
+      "translation": "Los archivos que terminan en <code>.3mle</code>, o el texto que contiene una sección <code>[Settings]</code>, se leen como 3MLE; todo lo demás se lee como MML sencillo",
+      "context": "td"
+    },
+    {
+      "source": "<code>MmlImporter</code> &rarr; <code>MmlConverter</code> / <code>ThreeMleParser</code> &rarr; <code>MmlMidiWriter</code> (shared SMF writer)",
+      "translation": "<code>MmlImporter</code> &rarr; <code>MmlConverter</code> / <code>ThreeMleParser</code> &rarr; <code>MmlMidiWriter</code> (escritor de SMF compartido)",
+      "context": "td"
+    },
+    {
+      "source": "What Gets Imported",
+      "translation": "Qué se importa",
+      "context": "h3"
+    },
+    {
+      "source": "&#x1F3B5; Notes &amp; Octaves",
+      "translation": "&#x1F3B5; Notas y octavas",
+      "context": "h4"
+    },
+    {
+      "source": "Note letters, octave shifts, and length numbers are converted to MIDI note numbers with the correct pitch and duration.",
+      "translation": "Las letras de nota, los cambios de octava y los números de duración se convierten en números de nota MIDI con la altura y la duración correctas.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F3BC; Tracks",
+      "translation": "&#x1F3BC; Pistas",
+      "context": "h4"
+    },
+    {
+      "source": "Each 3MLE track becomes its own MIDI track and channel. Plain MML is read as a single voice.",
+      "translation": "Cada pista de 3MLE pasa a ser su propia pista y canal MIDI. El MML sencillo se lee como una sola voz.",
+      "context": "p"
+    },
+    {
+      "source": "Tempo commands are converted to MIDI tempo meta events at the correct tick positions.",
+      "translation": "Los comandos de tempo se convierten en eventos meta de tempo MIDI en las posiciones de tick correctas.",
+      "context": "p"
+    },
+    {
+      "source": "MusicXML is the de-facto interchange format for music notation. MidiEditor AI imports plain XML scores (<code>.musicxml</code>, <code>.xml</code>) and the compressed container variant (<code>.mxl</code>) used by most notation programs to ship a score in a single file.",
+      "translation": "MusicXML es el formato de intercambio de facto para la notación musical. MidiEditor AI importa partituras XML sencillas (<code>.musicxml</code>, <code>.xml</code>) y la variante de contenedor comprimido (<code>.mxl</code>), que la mayoría de los programas de notación usan para entregar una partitura en un solo archivo.",
+      "context": "p"
+    },
+    {
+      "source": "Spec",
+      "translation": "Especificación",
+      "context": "th"
+    },
+    {
+      "source": "MusicXML 3.x and 4.0",
+      "translation": "MusicXML 3.x y 4.0",
+      "context": "td"
+    },
+    {
+      "source": "Source apps",
+      "translation": "Aplicaciones de origen",
+      "context": "th"
+    },
+    {
+      "source": "Finale, Sibelius, MuseScore, Dorico, Notion, Capella, NoteFlight, Flat.io, ScoreCloud, &hellip;",
+      "translation": "Finale, Sibelius, MuseScore, Dorico, Notion, Capella, NoteFlight, Flat.io, ScoreCloud, &hellip;",
+      "context": "td"
+    },
+    {
+      "source": "Container",
+      "translation": "Contenedor",
+      "context": "th"
+    },
+    {
+      "source": "<code>.musicxml</code> / <code>.xml</code> = plain XML &middot; <code>.mxl</code> = ZIP container with embedded score",
+      "translation": "<code>.musicxml</code> / <code>.xml</code> = XML sencillo &middot; <code>.mxl</code> = contenedor ZIP con la partitura incrustada",
+      "context": "td"
+    },
+    {
+      "source": "<code>MusicXmlImporter</code> &rarr; <code>XmlScoreToMidi</code> (shared SMF writer)",
+      "translation": "<code>MusicXmlImporter</code> &rarr; <code>XmlScoreToMidi</code> (escritor de SMF compartido)",
+      "context": "td"
+    },
+    {
+      "source": "&#x1F3BC; Parts &amp; Voices",
+      "translation": "&#x1F3BC; Partes y voces",
+      "context": "h4"
+    },
+    {
+      "source": "Each <code>&lt;part&gt;</code> becomes a MIDI track. Multiple voices inside a staff are merged onto the same channel with correct timing.",
+      "translation": "Cada <code>&lt;part&gt;</code> se convierte en una pista MIDI. Varias voces dentro de un pentagrama se combinan en el mismo canal con el tiempo correcto.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F3B5; Notes &amp; Chords",
+      "translation": "&#x1F3B5; Notas y acordes",
+      "context": "h4"
+    },
+    {
+      "source": "Pitch (step + alter + octave), duration, and chord groupings (<code>&lt;chord/&gt;</code> tag) are converted to simultaneous MIDI NoteOn events.",
+      "translation": "La altura (step + alter + octave), la duración y las agrupaciones de acordes (etiqueta <code>&lt;chord/&gt;</code>) se convierten en eventos NoteOn MIDI simultáneos.",
+      "context": "p"
+    },
+    {
+      "source": "<code>&lt;sound tempo=\"...\"&gt;</code> directives become MIDI tempo meta events at the correct tick.",
+      "translation": "Las directivas <code>&lt;sound tempo=\"...\"&gt;</code> se convierten en eventos meta de tempo MIDI en el tick correcto.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F3BC; Time / Key Sig",
+      "translation": "&#x1F3BC; Compás / armadura",
+      "context": "h4"
+    },
+    {
+      "source": "<code>&lt;time&gt;</code> and <code>&lt;key&gt;</code> elements become time-signature and key-signature meta events.",
+      "translation": "Los elementos <code>&lt;time&gt;</code> y <code>&lt;key&gt;</code> se convierten en eventos meta de indicación de compás y de armadura.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F3B7; Instruments",
+      "translation": "&#x1F3B7; Instrumentos",
+      "context": "h4"
+    },
+    {
+      "source": "<code>&lt;midi-program&gt;</code> and <code>&lt;midi-channel&gt;</code> assignments are honoured. Falls back to GM Piano when missing.",
+      "translation": "Se respetan las asignaciones de <code>&lt;midi-program&gt;</code> y <code>&lt;midi-channel&gt;</code>. Si faltan, se usa como alternativa el piano GM.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F4DD; Tuplets &amp; Rests",
+      "translation": "&#x1F4DD; Grupos irregulares y silencios",
+      "context": "h4"
+    },
+    {
+      "source": "<code>&lt;time-modification&gt;</code> ratios are applied to durations. Rests advance the cursor without emitting notes.",
+      "translation": "Las proporciones de <code>&lt;time-modification&gt;</code> se aplican a las duraciones. Los silencios hacen avanzar el cursor sin emitir notas.",
+      "context": "p"
+    },
+    {
+      "source": "MusicXML Tips",
+      "translation": "Consejos sobre MusicXML",
+      "context": "h3"
+    },
+    {
+      "source": "<b>Compressed vs plain:</b> <code>.mxl</code> is just a ZIP wrapper around <code>.musicxml</code> - pick whichever your notation app exports more easily.",
+      "translation": "<b>Comprimido o sencillo:</b> <code>.mxl</code> es simplemente un envoltorio ZIP alrededor de <code>.musicxml</code>; elige el que tu programa de notación exporte con más facilidad.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Lyrics:</b> <code>&lt;lyric&gt;</code> elements are not yet imported as MIDI text events. Use the Lyric Editor to add lyrics after import.",
+      "translation": "<b>Letras:</b> los elementos <code>&lt;lyric&gt;</code> todavía no se importan como eventos de texto MIDI. Usa el Editor de letras para añadir letras después de importar.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Articulations &amp; dynamics:</b> Slurs, staccato, and dynamic markings are notation-only concepts; they do not currently translate to MIDI velocity changes.",
+      "translation": "<b>Articulaciones y dinámicas:</b> las ligaduras de expresión, el staccato y las indicaciones de dinámica son conceptos exclusivos de la notación; por ahora no se traducen en cambios de velocity MIDI.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Repeat sections:</b> Repeat barlines and voltas are not yet expanded - the imported MIDI contains a single linear pass through the score.",
+      "translation": "<b>Secciones repetidas:</b> las barras de repetición y las casillas de volta todavía no se expanden; el MIDI importado contiene una única pasada lineal por la partitura.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Export back to MusicXML:</b> MidiEditor AI can also write a score out - see <a href=\"#musicxml-export\">Exporting to MusicXML</a> below.",
+      "translation": "<b>Exportar de vuelta a MusicXML:</b> MidiEditor AI también puede escribir una partitura; consulta <a href=\"#musicxml-export\">Exportar a MusicXML</a> más abajo.",
+      "context": "li"
+    },
+    {
+      "source": "Exporting to MusicXML",
+      "translation": "Exportar a MusicXML",
+      "context": "h3"
+    },
+    {
+      "source": "MusicXML is a two-way street: <b>File &rarr; Export MusicXML&hellip;</b> writes the current song as a MusicXML score. One export covers the whole notation ecosystem - the file opens in <b>MuseScore, Finale, Sibelius and Dorico</b> (so there's no separate MuseScore export needed).",
+      "translation": "MusicXML es de doble sentido: <b>Archivo &rarr; Exportar MusicXML&hellip;</b> escribe la canción actual como una partitura MusicXML. Una sola exportación cubre todo el ecosistema de la notación: el archivo se abre en <b>MuseScore, Finale, Sibelius y Dorico</b> (así que no hace falta una exportación aparte para MuseScore).",
+      "context": "p",
+      "hints": {
+        "File": [
+          "Archivo"
+        ],
+        "Export MusicXML": [
+          "Exportar MusicXML"
+        ]
+      }
+    },
+    {
+      "source": "The File menu with Export MusicXML... highlighted.",
+      "translation": "El menú Archivo con Exportar MusicXML... resaltado.",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "File &rarr; Export MusicXML&hellip;",
+      "translation": "Archivo &rarr; Exportar MusicXML&hellip;",
+      "context": "p"
+    },
+    {
+      "source": "Because MIDI stores no notation, the score is <b>reconstructed</b> from the notes rather than round-tripped byte-for-byte. MidiEditor AI derives:",
+      "translation": "Como MIDI no guarda notación, la partitura se <b>reconstruye</b> a partir de las notas en lugar de recuperarse byte a byte. MidiEditor AI deduce:",
+      "context": "p"
+    },
+    {
+      "source": "per-track <b>parts</b>, <b>measures</b> from the time signature, and a <b>clef</b> per part;",
+      "translation": "las <b>partes</b> por pista, los <b>compases</b> a partir de la indicación de compás y una <b>clave</b> por parte;",
+      "context": "li"
+    },
+    {
+      "source": "<b>note values</b> (incl. dotted) and <b>rests</b> so every measure is complete;",
+      "translation": "los <b>valores de las notas</b> (incluidos los puntillos) y los <b>silencios</b>, de modo que cada compás quede completo;",
+      "context": "li"
+    },
+    {
+      "source": "<b>ties</b> for notes crossing a barline, and <b>chords</b> for same-onset notes;",
+      "translation": "las <b>ligaduras</b> para las notas que cruzan una barra de compás y los <b>acordes</b> para las notas que empiezan a la vez;",
+      "context": "li"
+    },
+    {
+      "source": "<b>enharmonic spelling</b> from the key signature (sharps in sharp keys, flats in flat keys);",
+      "translation": "la <b>grafía enarmónica</b> según la armadura (sostenidos en las tonalidades con sostenidos, bemoles en las tonalidades con bemoles);",
+      "context": "li"
+    },
+    {
+      "source": "<b>tempo</b>, <b>time</b> and <b>key</b> signatures.",
+      "translation": "el <b>tempo</b> y las indicaciones de <b>compás</b> y de <b>armadura</b>.",
+      "context": "li"
+    },
+    {
+      "source": "&#x2139;&#xFE0F; <b>Export scope:</b> one voice per part (overlap beyond chords is clipped to mono), a 1/16-note grid (triplets are approximated as tied notes), and plain <code>.musicxml</code> output. The goal is a correct, openable score everywhere - not publication-perfect engraving, which MIDI doesn't carry enough information for.",
+      "translation": "&#x2139;&#xFE0F; <b>Alcance de la exportación:</b> una voz por parte (los solapamientos más allá de los acordes se recortan a monofónico), una cuadrícula de semicorcheas (los tresillos se aproximan como notas ligadas) y salida en <code>.musicxml</code> sencillo. El objetivo es una partitura correcta y que se pueda abrir en cualquier sitio, no un grabado perfecto para publicar, para lo cual MIDI no contiene información suficiente.",
+      "context": "p"
+    },
+    {
+      "source": "MidiEditor AI reads MuseScore 3/4 project files directly, without going through MuseScore. <code>.mscz</code> is the standard zipped container; <code>.mscx</code> is the underlying plain XML.",
+      "translation": "MidiEditor AI lee directamente los archivos de proyecto de MuseScore 3/4, sin pasar por MuseScore. <code>.mscz</code> es el contenedor comprimido estándar; <code>.mscx</code> es el XML sencillo subyacente.",
+      "context": "p"
+    },
+    {
+      "source": "MuseScore versions",
+      "translation": "Versiones de MuseScore",
+      "context": "th"
+    },
+    {
+      "source": "3.x and 4.x",
+      "translation": "3.x y 4.x",
+      "context": "td"
+    },
+    {
+      "source": "<code>.mscz</code> = ZIP with the <code>.mscx</code> + assets &middot; <code>.mscx</code> = plain XML",
+      "translation": "<code>.mscz</code> = ZIP con el <code>.mscx</code> + recursos &middot; <code>.mscx</code> = XML sencillo",
+      "context": "td"
+    },
+    {
+      "source": "<code>MsczImporter</code> &rarr; <code>XmlScoreToMidi</code> (shared SMF writer)",
+      "translation": "<code>MsczImporter</code> &rarr; <code>XmlScoreToMidi</code> (escritor de SMF compartido)",
+      "context": "td"
+    },
+    {
+      "source": "&#x1F3BC; Parts &amp; Staves",
+      "translation": "&#x1F3BC; Partes y pentagramas",
+      "context": "h4"
+    },
+    {
+      "source": "Each MuseScore <code>&lt;Part&gt;</code> &rarr; one MIDI track. Multi-staff parts (e.g. piano grand staff) are merged.",
+      "translation": "Cada <code>&lt;Part&gt;</code> de MuseScore &rarr; una pista MIDI. Las partes con varios pentagramas (p. ej., el pentagrama doble del piano) se combinan.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F3B5; Voices",
+      "translation": "&#x1F3B5; Voces",
+      "context": "h4"
+    },
+    {
+      "source": "All voices inside a staff are merged onto the part&rsquo;s channel, preserving tick positions.",
+      "translation": "Todas las voces dentro de un pentagrama se combinan en el canal de la parte, conservando las posiciones de tick.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F3B6; Chords &amp; Rests",
+      "translation": "&#x1F3B6; Acordes y silencios",
+      "context": "h4"
+    },
+    {
+      "source": "<code>&lt;Chord&gt;</code> elements with multiple <code>&lt;Note&gt;</code> children become simultaneous MIDI notes. <code>&lt;Rest&gt;</code> advances the cursor.",
+      "translation": "Los elementos <code>&lt;Chord&gt;</code> con varios hijos <code>&lt;Note&gt;</code> se convierten en notas MIDI simultáneas. <code>&lt;Rest&gt;</code> hace avanzar el cursor.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F4D0; Tuplets &amp; Dotted Notes",
+      "translation": "&#x1F4D0; Grupos irregulares y notas con puntillo",
+      "context": "h4"
+    },
+    {
+      "source": "Tuplet brackets and dotted-note durations are computed correctly using MuseScore&rsquo;s <code>&lt;actualNotes&gt;</code> / <code>&lt;normalNotes&gt;</code> ratio.",
+      "translation": "Los corchetes de grupos irregulares y las duraciones de las notas con puntillo se calculan correctamente con la proporción <code>&lt;actualNotes&gt;</code> / <code>&lt;normalNotes&gt;</code> de MuseScore.",
+      "context": "p"
+    },
+    {
+      "source": "&#x23F1;&#xFE0F; Tempo / Time / Key",
+      "translation": "&#x23F1;&#xFE0F; Tempo / compás / armadura",
+      "context": "h4"
+    },
+    {
+      "source": "<code>&lt;Tempo&gt;</code>, <code>&lt;TimeSig&gt;</code>, <code>&lt;KeySig&gt;</code> become MIDI meta events.",
+      "translation": "<code>&lt;Tempo&gt;</code>, <code>&lt;TimeSig&gt;</code> y <code>&lt;KeySig&gt;</code> se convierten en eventos meta MIDI.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F3B9; Grace Notes",
+      "translation": "&#x1F3B9; Notas de adorno",
+      "context": "h4"
+    },
+    {
+      "source": "Grace notes are inserted as short events immediately before the principal note.",
+      "translation": "Las notas de adorno se insertan como eventos cortos justo antes de la nota principal.",
+      "context": "p"
+    },
+    {
+      "source": "MuseScore Tips",
+      "translation": "Consejos sobre MuseScore",
+      "context": "h3"
+    },
+    {
+      "source": "<b>.mscz vs .mscx:</b> Both are supported. <code>.mscz</code> is what MuseScore saves by default; <code>.mscx</code> is mainly used for diff-friendly version control.",
+      "translation": "<b>.mscz o .mscx:</b> ambos son compatibles. <code>.mscz</code> es lo que MuseScore guarda por defecto; <code>.mscx</code> se usa sobre todo para un control de versiones que permita comparar diferencias.",
+      "context": "li"
+    },
+    {
+      "source": "<b>MuseScore 3 vs 4:</b> Both schemas are handled by the same parser. Differences are minor and gracefully fall back to defaults when an element is missing.",
+      "translation": "<b>MuseScore 3 o 4:</b> el mismo analizador gestiona ambos esquemas. Las diferencias son menores y, cuando falta un elemento, se recurre sin problemas a los valores predeterminados.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Linked parts &amp; instruments:</b> MuseScore&rsquo;s <code>&lt;Instrument&gt;</code> &rarr; <code>&lt;program&gt;</code> mapping is used; otherwise GM Piano.",
+      "translation": "<b>Partes e instrumentos vinculados:</b> se usa la asignación <code>&lt;Instrument&gt;</code> &rarr; <code>&lt;program&gt;</code> de MuseScore; si no, el piano GM.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Lyrics, fingerings, and notation extras:</b> Like MusicXML, these are not yet converted to MIDI. Lyrics can be added via the Lyric Editor after import.",
+      "translation": "<b>Letras, digitaciones y otros extras de notación:</b> igual que en MusicXML, todavía no se convierten a MIDI. Las letras se pueden añadir con el Editor de letras después de importar.",
+      "context": "li"
+    },
+    {
+      "source": "<b>One-way:</b> Saves back as MIDI only.",
+      "translation": "<b>De un solo sentido:</b> solo se guarda de nuevo como MIDI.",
+      "context": "li"
+    },
+    {
+      "source": "Workflow: Score &rarr; FFXIV Bard",
+      "translation": "Flujo de trabajo: partitura &rarr; bardo de FFXIV",
+      "context": "h2"
+    },
+    {
+      "source": "A common use case is converting Guitar Pro / MusicXML / MuseScore source material into FFXIV Bard Performance MIDI files. The workflow is identical regardless of source format:",
+      "translation": "Un caso de uso habitual es convertir material de origen de Guitar Pro / MusicXML / MuseScore en archivos MIDI para la interpretación de bardo de FFXIV. El flujo de trabajo es idéntico sea cual sea el formato de origen:",
+      "context": "p"
+    },
+    {
+      "source": "1&#xFE0F;&#x20E3; Open Source File",
+      "translation": "1&#xFE0F;&#x20E3; Abrir el archivo de origen",
+      "context": "h4"
+    },
+    {
+      "source": "File &rarr; Open and select your <code>.gp5</code>, <code>.musicxml</code>, <code>.mscz</code>, or any other supported format. Tracks, notes, and tempo are imported automatically.",
+      "translation": "Archivo &rarr; Abrir y elige tu <code>.gp5</code>, <code>.musicxml</code>, <code>.mscz</code> o cualquier otro formato compatible. Las pistas, las notas y el tempo se importan automáticamente.",
+      "context": "p"
+    },
+    {
+      "source": "2&#xFE0F;&#x20E3; Review Tracks",
+      "translation": "2&#xFE0F;&#x20E3; Revisar las pistas",
+      "context": "h4"
+    },
+    {
+      "source": "Check imported tracks in the Track Editor. Rename, delete, or rearrange as needed. Source track names are preserved.",
+      "translation": "Comprueba las pistas importadas en el editor de pistas. Cambia el nombre, elimina o reorganiza lo que haga falta. Los nombres de las pistas de origen se conservan.",
+      "context": "p"
+    },
+    {
+      "source": "3&#xFE0F;&#x20E3; Fix Channels",
+      "translation": "3&#xFE0F;&#x20E3; Corregir los canales",
+      "context": "h4"
+    },
+    {
+      "source": "Click <b>Fix X|V Channels</b> <img src=\"tools/ffxiv_fix.png\" alt=\"Fix X|V\" style=\"height:1.1em;vertical-align:middle;\"> to set up the FFXIV channel mapping, program changes, and guitar variant switching automatically.",
+      "translation": "Haz clic en <b>Corregir canales X|V</b> <img src=\"tools/ffxiv_fix.png\" alt=\"Fix X|V\" style=\"height:1.1em;vertical-align:middle;\"> para configurar automáticamente la asignación de canales de FFXIV, los cambios de programa y el cambio entre variantes de guitarra.",
+      "context": "p",
+      "hints": {
+        "Fix X|V Channels": [
+          "Corregir canales X|V"
+        ]
+      }
+    },
+    {
+      "source": "4&#xFE0F;&#x20E3; Save as MIDI",
+      "translation": "4&#xFE0F;&#x20E3; Guardar como MIDI",
+      "context": "h4"
+    },
+    {
+      "source": "Save with File &rarr; Save As (<code>.mid</code>). The file is now ready for MidiBard2 or other FFXIV performance tools.",
+      "translation": "Guarda con Archivo &rarr; Guardar como (<code>.mid</code>). El archivo ya está listo para MidiBard2 u otras herramientas de interpretación de FFXIV.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F4A1; <b>Tip:</b> You can also ask <a href=\"midipilot.html\">MidiPilot</a> to help: <i>&ldquo;Convert this import for FFXIV 8-player ensemble, constrain range to C3-C6, make all tracks monophonic&rdquo;</i>",
+      "translation": "&#x1F4A1; <b>Consejo:</b> también puedes pedir ayuda a <a href=\"midipilot.html\">MidiPilot</a>: <i>&ldquo;Convierte esta importación para un conjunto de 8 jugadores de FFXIV, limita el rango a C3-C6 y haz que todas las pistas sean monofónicas&rdquo;</i>",
+      "context": "p"
+    },
+    {
+      "source": "General Tips",
+      "translation": "Consejos generales",
+      "context": "h2"
+    },
+    {
+      "source": "<b>One-way conversion:</b> Imported files become MIDI in memory. Editing and saving keeps the result as <code>.mid</code> - the original file is never overwritten.",
+      "translation": "<b>Conversión de un solo sentido:</b> los archivos importados pasan a ser MIDI en memoria. Al editar y guardar, el resultado se conserva como <code>.mid</code>; el archivo original nunca se sobrescribe.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Header detection:</b> File extension is a hint, not a hard requirement. Misnamed files are usually still recognized correctly.",
+      "translation": "<b>Detección por encabezado:</b> la extensión del archivo es una pista, no un requisito estricto. Los archivos con la extensión mal puesta normalmente se siguen reconociendo bien.",
+      "context": "li"
+    },
+    {
+      "source": "<b>After import:</b> The result is a standard MIDI file. All MidiEditor AI tools (Split Channels, Explode Chords, MidiPilot AI, FFXIV Channel Fixer, Lyric Editor, etc.) work on the imported data.",
+      "translation": "<b>Después de importar:</b> el resultado es un archivo MIDI estándar. Todas las herramientas de MidiEditor AI (Dividir canales, Separar acordes, MidiPilot AI, Corrector de canales de FFXIV, Editor de letras, etc.) funcionan con los datos importados.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Notation-only data:</b> Articulations, dynamics, slurs, and other purely notational markings are not yet converted to MIDI velocity / controller changes. Future versions may add this.",
+      "translation": "<b>Datos exclusivos de notación:</b> las articulaciones, las dinámicas, las ligaduras de expresión y otras marcas puramente de notación todavía no se convierten en cambios de velocity / controlador MIDI. Es posible que futuras versiones lo añadan.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Lyrics:</b> Embedded lyrics are not yet pulled into MIDI text events. Use the <a href=\"lyrics.html\">Lyric Editor</a> to add lyrics after import.",
+      "translation": "<b>Letras:</b> las letras incrustadas todavía no se incorporan a los eventos de texto MIDI. Usa el <a href=\"lyrics.html\">Editor de letras</a> para añadir letras después de importar.",
+      "context": "li"
+    }
+  ]
+}

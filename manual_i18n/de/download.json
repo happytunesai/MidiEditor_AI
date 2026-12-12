@@ -1,0 +1,251 @@
+{
+  "language": "de",
+  "page": "download.html",
+  "segments": [
+    {
+      "source": "Download | MidiEditor AI",
+      "translation": "Download | MidiEditor AI",
+      "context": "title"
+    },
+    {
+      "source": "Download MidiEditor AI - the AI-powered MIDI editor with MidiPilot copilot, Guitar Pro / MusicXML / MuseScore import, FFXIV bard mode, and FluidSynth playback. Free for Windows.",
+      "translation": "MidiEditor AI herunterladen - der KI-gestützte MIDI-Editor mit MidiPilot-Copilot, Import von Guitar Pro / MusicXML / MuseScore, FFXIV-Barden-Modus und FluidSynth-Wiedergabe. Kostenlos für Windows.",
+      "context": "meta:description"
+    },
+    {
+      "source": "Download MidiEditor AI",
+      "translation": "MidiEditor AI herunterladen",
+      "context": "meta:og:title"
+    },
+    {
+      "source": "Download the AI-powered MIDI editor. Free &amp; open source for Windows 10/11.",
+      "translation": "Lade den KI-gestützten MIDI-Editor herunter. Kostenlos &amp; Open Source für Windows 10/11.",
+      "context": "meta:og:description"
+    },
+    {
+      "source": "&#x2B07; Download MidiEditor AI",
+      "translation": "&#x2B07; MidiEditor AI herunterladen",
+      "context": "h1"
+    },
+    {
+      "source": "Current Release: <strong id=\"dl-date\">December 12, 2026</strong>",
+      "translation": "Aktuelle Version: <strong id=\"dl-date\">12. Dezember 2026</strong>",
+      "context": "p"
+    },
+    {
+      "source": "Portable ZIP",
+      "translation": "Portable ZIP",
+      "context": "h3"
+    },
+    {
+      "source": ".zip &middot; <span id=\"dl-size\">~60 MB</span> &middot; Windows 10/11 &middot; No install needed",
+      "translation": ".zip &middot; <span id=\"dl-size\">~60 MB</span> &middot; Windows 10/11 &middot; Keine Installation nötig",
+      "context": "p"
+    },
+    {
+      "source": "Extract anywhere &amp; run <code style=\"background: var(--code-bg); padding: 1px 5px; border-radius: 4px;\">MidiEditorAI.exe</code>",
+      "translation": "Irgendwo entpacken &amp; <code style=\"background: var(--code-bg); padding: 1px 5px; border-radius: 4px;\">MidiEditorAI.exe</code> starten",
+      "context": "p"
+    },
+    {
+      "source": "Source Code",
+      "translation": "Quellcode",
+      "context": "h3"
+    },
+    {
+      "source": "C++ / Qt 6 &middot; CMake &middot; GPL-3.0",
+      "translation": "C++ / Qt 6 &middot; CMake &middot; GPL-3.0",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F4BB; GitHub Repository",
+      "translation": "&#x1F4BB; GitHub-Repository",
+      "context": "div>a"
+    },
+    {
+      "source": "Clone, fork, or download source from GitHub",
+      "translation": "Quellcode von GitHub klonen, forken oder herunterladen",
+      "context": "p"
+    },
+    {
+      "source": "&#x2705; What's Included",
+      "translation": "&#x2705; Was enthalten ist",
+      "context": "h2"
+    },
+    {
+      "source": "MidiEditor AI with MidiPilot copilot",
+      "translation": "MidiEditor AI mit MidiPilot-Copilot",
+      "context": "div"
+    },
+    {
+      "source": "Live Agent streaming and model refresh",
+      "translation": "Live-Streaming des Agents und Aktualisierung der Modellliste",
+      "context": "div"
+    },
+    {
+      "source": "FluidSynth audio engine",
+      "translation": "FluidSynth-Audio-Engine",
+      "context": "div"
+    },
+    {
+      "source": "Default SoundFont (GeneralUser GS)",
+      "translation": "Standard-SoundFont (GeneralUser GS)",
+      "context": "div"
+    },
+    {
+      "source": "Guitar Pro / MusicXML / MuseScore / SID import",
+      "translation": "Import von Guitar Pro / MusicXML / MuseScore / SID",
+      "context": "div"
+    },
+    {
+      "source": "Commodore 64 / SID playback (SoundFont + libsidplayfp)",
+      "translation": "Commodore-64-/SID-Wiedergabe (SoundFont + libsidplayfp)",
+      "context": "div"
+    },
+    {
+      "source": "MusicXML export",
+      "translation": "MusicXML-Export",
+      "context": "div"
+    },
+    {
+      "source": "FFXIV Bard Channel Fixer",
+      "translation": "FFXIV-Barden-Kanalkorrektur",
+      "context": "div"
+    },
+    {
+      "source": "7 themes (Dark, Light, Classic, Sakura, &hellip;)",
+      "translation": "7 Designs (Dunkel, Hell, Klassisch, Sakura, &hellip;)",
+      "context": "div"
+    },
+    {
+      "source": "WAV / MP3 audio export (LAME encoder)",
+      "translation": "WAV- / MP3-Audio-Export (LAME-Encoder)",
+      "context": "div"
+    },
+    {
+      "source": "Real-time collaboration (LAN / WAN / PR)",
+      "translation": "Zusammenarbeit in Echtzeit (LAN / WAN / PR)",
+      "context": "div"
+    },
+    {
+      "source": "Cursor time display + lyric editor",
+      "translation": "Cursor-Zeitanzeige + Liedtext-Editor",
+      "context": "div"
+    },
+    {
+      "source": "&#x1F4BB; System Requirements",
+      "translation": "&#x1F4BB; Systemanforderungen",
+      "context": "h2"
+    },
+    {
+      "source": "Operating System",
+      "translation": "Betriebssystem",
+      "context": "td"
+    },
+    {
+      "source": "Windows 10 / 11 (64-bit)",
+      "translation": "Windows 10 / 11 (64 Bit)",
+      "context": "td"
+    },
+    {
+      "source": "Processor",
+      "translation": "Prozessor",
+      "context": "td"
+    },
+    {
+      "source": "Any x64 CPU (Intel / AMD)",
+      "translation": "Beliebige x64-CPU (Intel / AMD)",
+      "context": "td"
+    },
+    {
+      "source": "RAM",
+      "translation": "RAM",
+      "context": "td"
+    },
+    {
+      "source": "4 GB minimum, 8 GB recommended",
+      "translation": "mindestens 4 GB, empfohlen 8 GB",
+      "context": "td"
+    },
+    {
+      "source": "Disk Space",
+      "translation": "Speicherplatz",
+      "context": "td"
+    },
+    {
+      "source": "~160 MB (with SoundFont)",
+      "translation": "~160 MB (mit SoundFont)",
+      "context": "td"
+    },
+    {
+      "source": "Display",
+      "translation": "Anzeige",
+      "context": "td"
+    },
+    {
+      "source": "1280&times;720 minimum",
+      "translation": "mindestens 1280&times;720",
+      "context": "td"
+    },
+    {
+      "source": "Audio",
+      "translation": "Audio",
+      "context": "td"
+    },
+    {
+      "source": "Any sound output device",
+      "translation": "Beliebiges Audio-Ausgabegerät",
+      "context": "td"
+    },
+    {
+      "source": "Internet",
+      "translation": "Internet",
+      "context": "td"
+    },
+    {
+      "source": "Required for MidiPilot AI providers and model-list refresh",
+      "translation": "Nötig für die KI-Anbieter von MidiPilot und die Aktualisierung der Modellliste",
+      "context": "td"
+    },
+    {
+      "source": "API Key",
+      "translation": "API-Schlüssel",
+      "context": "td"
+    },
+    {
+      "source": "OpenAI, OpenRouter, Google Gemini, Anthropic Claude, Hugging Face, or compatible provider key for MidiPilot features",
+      "translation": "Schlüssel von OpenAI, OpenRouter, Google Gemini, Anthropic Claude, Hugging Face oder einem kompatiblen Anbieter für die MidiPilot-Funktionen",
+      "context": "td"
+    },
+    {
+      "source": "&#x1F512; Verify Your Download (SHA-256)",
+      "translation": "&#x1F512; Download prüfen (SHA-256)",
+      "context": "h2"
+    },
+    {
+      "source": "Compare the hash of your downloaded file with the values below to verify integrity. On Windows: <code style=\"background: var(--code-bg); padding: 2px 6px; border-radius: 4px;\">certutil -hashfile FILENAME SHA256</code>",
+      "translation": "Vergleiche den Hash der heruntergeladenen Datei mit den Werten unten, um ihre Unversehrtheit zu prüfen. Unter Windows: <code style=\"background: var(--code-bg); padding: 2px 6px; border-radius: 4px;\">certutil -hashfile FILENAME SHA256</code>",
+      "context": "p"
+    },
+    {
+      "source": "<strong id=\"dl-asset-name\">MidiEditorAI-v3.1.0-win64.zip</strong> Available on the <a id=\"dl-release-link\" href=\"https://github.com/happytunesai/MidiEditor_AI/releases/tag/v3.1.0\" style=\"color: var(--accent);\">GitHub release page</a>",
+      "translation": "<strong id=\"dl-asset-name\">MidiEditorAI-v3.1.0-win64.zip</strong> Verfügbar auf der <a id=\"dl-release-link\" href=\"https://github.com/happytunesai/MidiEditor_AI/releases/tag/v3.1.0\" style=\"color: var(--accent);\">GitHub-Release-Seite</a>",
+      "context": "div"
+    },
+    {
+      "source": "Previous Releases",
+      "translation": "Frühere Versionen",
+      "context": "h2"
+    },
+    {
+      "source": "Looking for an older version?",
+      "translation": "Du suchst eine ältere Version?",
+      "context": "p"
+    },
+    {
+      "source": "View All Releases on GitHub &#x2197;",
+      "translation": "Alle Releases auf GitHub ansehen &#x2197;",
+      "context": "p>a"
+    }
+  ]
+}

@@ -1,0 +1,467 @@
+{
+  "language": "zh_CN",
+  "page": "collab-show-mode.html",
+  "segments": [
+    {
+      "source": "Show Mode - Hat-passing Presentation Sessions | MidiEditor AI Manual",
+      "translation": "",
+      "context": "title"
+    },
+    {
+      "source": "Show Mode for MidiEditor AI Live Sessions: one peer at a time holds the editing hat, every viewer follows along. Designed for tutorials, demos, and classroom teaching.",
+      "translation": "",
+      "context": "meta:description"
+    },
+    {
+      "source": "&#x1F3A9; Show Mode",
+      "translation": "",
+      "context": "h1"
+    },
+    {
+      "source": "Show Mode turns any LAN or WAN Live Session into a <strong>presentation session</strong>. One peer at a time holds <em>the hat</em> - the right to edit - while every other peer watches in real time. The hat can be passed via an explicit request-and-approve handshake, or reclaimed by the host if the presenter goes silent.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "The use cases:",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "<b>Tutorial streams</b> - show \"how to fix FFXIV channels\" in a real editor instead of via a screen-share video; every viewer sees every click in <em>their own</em> editor.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "<b>MIDI code review</b> - a composer walks a friend through a passage; the friend watches without accidentally re-editing the same bar.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "<b>Classroom teaching</b> - the instructor demonstrates a comping pattern, then passes the hat so a student can try while everyone watches.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "<b>AI walkthroughs</b> - one user runs MidiPilot, every viewer sees each tool call land in real time.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "Picking the mode at session start",
+      "translation": "",
+      "context": "h2"
+    },
+    {
+      "source": "The host chooses Edit or Show mode <em>before</em> the session starts. A small picker dialog appears right after clicking <em>Start LAN Live Session</em> or <em>Start WAN Live Session</em>.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Mode picker dialog: How should peers be able to edit? - Edit / Show / Cancel buttons.",
+      "translation": "",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "The mode is locked for the lifetime of the session - switching means leaving and restarting. Edit mode is the original free-for-all behaviour; Show mode is the topic of this page.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "<strong>Joining a Show-mode session</strong> Joiners don't see a mode picker - they adopt the host's choice automatically via the <code>sessionWelcome</code> handshake. From the joiner's perspective the only visible difference is the &#x1F441; <b>Watching <em>&lt;name&gt;</em></b> indicator that appears in the status bar and the editor going read-only.",
+      "translation": "",
+      "context": "div"
+    },
+    {
+      "source": "Switching modes mid-session",
+      "translation": "",
+      "context": "h3"
+    },
+    {
+      "source": "The host can flip the active session between Edit and Show at any time - no need to leave and restart. The Collab menu shows a single toggle action whose text adapts to the current mode:",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "In Edit: <em>Switch to Show mode</em>. The host becomes the initial presenter; viewers' locks engage instantly.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "In Show: <em>Switch to Edit mode</em>. The presenter pointer clears; every peer regains editing rights.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "Typical use: two peers are co-editing in Edit mode, one wants to briefly demo an idea. The host flips into Show, shows the idea (passing the hat to whoever should present), then flips back to Edit and the session resumes normal co-editing. Only the host can trigger the switch; on non-host peers the menu entry is hidden.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Status indicators - who holds the hat",
+      "translation": "",
+      "context": "h2"
+    },
+    {
+      "source": "Every peer's status bar carries a Show-mode indicator while a Show session is active:",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Status bar on the host showing the presenter indicator.",
+      "translation": "",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "&#x1F3A9; PRESENTING - this peer currently holds the hat and is the only one allowed to edit.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Status bar on the viewer showing the watching indicator.",
+      "translation": "",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "&#x1F441; Watching <em>&lt;name&gt;</em> - this peer is a viewer, following the named presenter's edits.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "What changes for a viewer",
+      "translation": "",
+      "context": "h2"
+    },
+    {
+      "source": "While a peer is a viewer (i.e. not the current presenter), MidiEditor AI disables every edit pathway so accidental input can't diverge their local file from the rest of the session. The lock covers:",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "<b>The piano roll</b> - tool-driven mouse press / move / release is suppressed. Scrolling, zooming, and piano-key preview (audio playback of clicked keys) still work.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "<b>The toolbar</b> - every tool icon is greyed out.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "<b>Edit / Tools / Midi menus</b> - greyed out, including their keyboard shortcuts.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "<b>MidiPilot</b> - the input field is disabled with an explanatory placeholder. The chat history stays visible so a viewer can still <em>read</em> a presenter's AI walkthrough.",
+      "translation": "",
+      "context": "li",
+      "hints": {
+        "MidiPilot": [
+          "MidiPilot"
+        ]
+      }
+    },
+    {
+      "source": "<b>MCP server</b> - any <code>tools/call</code> request is rejected with a structured error message. Read-only resources (<code>midi://state</code>, <code>midi://tracks</code>, <code>midi://config</code>) stay reachable for external observers.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "<b>Playback / View / Help menus</b> - stay enabled. Space-bar play/pause works locally. When the presenter starts or stops playback, every viewer's player follows the same trigger and seeks to the presenter's cursor position.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "Viewer window in Show mode: matrix populated with notes, Edit / Tools / Midi menus and toolbar greyed out, MidiPilot input disabled.",
+      "translation": "",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "A viewer's interface during Show mode. The host's edits land in real time, but local input is locked until the hat is passed.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Follow-the-host - what viewers see",
+      "translation": "",
+      "context": "h2"
+    },
+    {
+      "source": "Show Mode is more than just a write lock. Viewers <em>follow</em> the presenter's view in real time: the viewport (scroll + zoom), visibility of tracks and channels, the active editing tool, the edit cursor, and the presenter's selected notes all mirror onto every viewer's editor.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Side-by-side comparison: presenter's window with selected notes and limited track visibility next to the viewer's window showing the same area with the same selection and visibility.",
+      "translation": "",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Presenter on the left, viewer on the right. The viewer's matrix fits to the presenter's visible region automatically - if the viewer's window is bigger, they see the same content plus a small margin; if smaller, the viewer zooms in to match.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Specifically synced from the presenter to every viewer:",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "<b>Viewport</b> - horizontal scroll position, vertical scroll position, zoom level. Viewers don't just mirror the scroll value 1:1 (which would snap them to the wrong area when window sizes differ) - instead the viewer's matrix recomputes its own scale so the presenter's visible region fits inside the viewer's pixel geometry with ~5&nbsp;% padding.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "<b>Track visibility</b> - show / hide a track on the presenter and every viewer follows.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "<b>Channel visibility</b> - same for the per-channel visibility toggles.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "<b>Active tool</b> - a transient status-bar tip on every viewer: \"Presenter is using: <em>&lt;tool name&gt;</em>\".",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "<b>Edit cursor</b> - the cursor tick mirrors across, so when the presenter clicks to a position viewers see their own cursor jump too.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "<b>Selection</b> - whichever notes the presenter has selected appear highlighted on every viewer's piano roll. Identity is matched by (tick, channel, line, type) tuple, so divergent local edits never crash the apply - missing matches are silently skipped.",
+      "translation": "",
+      "context": "li",
+      "hints": {
+        "Selection": [
+          "所选范围",
+          "选区"
+        ]
+      }
+    },
+    {
+      "source": "<b>Playback</b> - the presenter pressing Play or Stop triggers every viewer's local player to start or stop at the presenter's cursor position. Each peer plays through its own audio output (Windows MIDI / FluidSynth / whatever's configured under Settings); if a viewer hasn't picked an output yet, the editor's normal \"configure your MIDI output\" dialog appears on the first trigger. No clock-sync is attempted, so initial latency (50-200&nbsp;ms typical) and longer-playback drift are part of the trade-off - good enough for tutorials and demos, not a substitute for shared audio recording.",
+      "translation": "",
+      "context": "li",
+      "hints": {
+        "Playback": [
+          "播放"
+        ]
+      }
+    },
+    {
+      "source": "Status bar tip on a viewer showing which editing tool the presenter is currently using.",
+      "translation": "",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Tool-name tip on the viewer side. Refreshes every time the host's view-state broadcast lands (max 4&nbsp;Hz).",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Passing the hat",
+      "translation": "",
+      "context": "h2"
+    },
+    {
+      "source": "Only the current presenter can transfer the hat. Viewers ask for the hat via an explicit request; the presenter receives a modal prompt and either accepts or declines.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Presenter",
+      "translation": "",
+      "context": "div"
+    },
+    {
+      "source": "holds the hat",
+      "translation": "",
+      "context": "div"
+    },
+    {
+      "source": "&larr;&nbsp;requestHat",
+      "translation": "",
+      "context": "div"
+    },
+    {
+      "source": "Viewer",
+      "translation": "",
+      "context": "div"
+    },
+    {
+      "source": "wants the hat",
+      "translation": "",
+      "context": "div"
+    },
+    {
+      "source": "<b>Viewer:</b> opens the Collaboration menu, clicks <em>Request the hat</em>. The status bar acknowledges: \"Hat request sent to the presenter.\"",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "<b>Presenter:</b> receives a modal prompt naming the requester - \"Alice is requesting the hat. Accept to hand them editing rights, or decline to keep the hat.\"",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "<b>Presenter clicks Accept:</b> the hat-transfer frame is broadcast to every peer. The new presenter's matrix unlocks; the old presenter's matrix locks; every viewer's status bar updates to \"&#x1F441; Watching <em>&lt;new name&gt;</em>\".",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "<b>Presenter clicks Decline:</b> the status bar reports \"Hat request from <em>&lt;name&gt;</em> declined.\" The hat stays with the current presenter.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "Modal prompt on the presenter announcing that a peer is requesting the hat, with Accept and Decline buttons.",
+      "translation": "",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Incoming hat-request prompt. The presenter sees the requester's display name; the request never auto-grants.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Passing the hat as the presenter",
+      "translation": "",
+      "context": "h3"
+    },
+    {
+      "source": "The presenter can also <em>initiate</em> a transfer without waiting for a request - useful when teaching (\"now Alice's turn\") or demoing (\"Bob, show them what you tried\"). The Collaboration menu carries a <em>Pass the hat to&hellip;</em> entry that lists every currently-connected peer.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Collaboration menu opened showing the Pass the hat to..., Request the hat, and Take the hat entries.",
+      "translation": "",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Hat-pass actions in the Collab menu. Each entry is context-sensitive - <em>Pass</em> is visible only to the presenter, <em>Request</em> only to viewers, <em>Take</em> only to the host when the presenter is silent (see below).",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Peer-list picker dialog with a dropdown of connected peers and OK / Cancel buttons.",
+      "translation": "",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Picker dialog when the presenter chooses <em>Pass the hat to&hellip;</em>. The list updates live - a peer that disconnects between menu-open and click won't appear, and if they disconnect <em>during</em> the click the transfer bounces back with a \"peer disconnected\" status-bar toast.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Yielding the hat",
+      "translation": "",
+      "context": "h3"
+    },
+    {
+      "source": "When the presenter is done and has no specific next presenter in mind, they can use <em>Yield the hat</em> from the Collab menu. This hands the hat back to the host without picking a successor; the host then becomes the presenter and any viewer can request the hat from them as usual. Only available to a non-host presenter (yielding to yourself when you're already the host is a no-op).",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Host takeover after silence",
+      "translation": "",
+      "context": "h3"
+    },
+    {
+      "source": "If the presenter goes silent - network drop, hard crash, laptop closed - the session would normally be stuck. To prevent that, the host (whoever started the session) gets a special <em>Take the hat</em> menu entry that becomes active once the presenter has been absent past the heartbeat deadline (~30&nbsp;seconds).",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "<strong>This is a host-only privilege</strong> <em>Take the hat</em> bypasses the normal request-and-approve flow. It is gated server-side: even a tampered client cannot send a <code>hatTransferred</code> frame with the takeover reason from a remote peer - only the host's own local code path is allowed to escalate.",
+      "translation": "",
+      "context": "div"
+    },
+    {
+      "source": "Joining with an older version",
+      "translation": "",
+      "context": "h2"
+    },
+    {
+      "source": "If a peer on an older build joins the session, the wire protocol degrades gracefully but the older peer misses the UI affordances - they don't see the locks, the indicators, or the hat-pass menus. Their local edits never reach the rest of the session because the host's hunk validator drops anything that isn't from the current presenter; the net effect is one peer running a divergent local copy they can't share, which is confusing.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Mismatches are detected automatically and surfaced on every peer that knows how to look:",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "<b>Host detects an older joiner:</b> a modal popup names the peer and explains what they won't see. The host can then ask them to update and reconnect.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "<b>Joiner detects an older host:</b> the symmetric modal popup, triggered by the absence of the host's session-welcome handshake.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "<b>Both peers on builds that differ but are wire-compatible:</b> a low-key status-bar tip on both sides. No modal - the indicators, locks, and hat-pass menus all work.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "Modal popup: Older peer connected - describes which features the older peer won't see and suggests asking them to update and reconnect.",
+      "translation": "",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "\"Blind generation\" warning. The older peer can't see any warning on <em>their</em> side, so the local user is the only one who can act - hence the modal acknowledgement.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "How is Show Mode different from Review Mode?",
+      "translation": "",
+      "context": "h2"
+    },
+    {
+      "source": "<a href=\"collab-lan.html\">Review Mode</a> lets the host approve each incoming edit before it lands. It might sound similar to Show Mode - both are about controlling what gets applied - but the intent is different:",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "<b>Review Mode:</b> anyone <em>can</em> edit, the host approves before applying. Edits pile up in a queue; the host cherry-picks. Useful for trust-asymmetric collaboration (\"my AI agent is editing, I want to vet\"). Good when there are simultaneous editors.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "<b>Show Mode:</b> only the presenter <em>can</em> edit, viewers can't even attempt. No queue, no approval - just a one-way stream. Useful for zero-noise demonstrations.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "<a href=\"collab-lan.html\">LAN Live Session</a> - the underlying same-network transport that hosts Show sessions inside your LAN.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "<a href=\"collab-wan.html\">WAN Live Session</a> - the WebRTC transport for Show sessions across the internet.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "<a href=\"collab-chat.html\">Chat side-channel</a> - the in-session text chat panel. Works in both Edit and Show modes; viewers in Show mode can chat even though they can't edit MIDI - that's the whole point.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "<a href=\"collab-settings.html\">Collaboration settings</a> - ICE / rendezvous / heartbeat thresholds.",
+      "translation": "",
+      "context": "li"
+    }
+  ]
+}

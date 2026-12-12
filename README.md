@@ -14,7 +14,7 @@
 [![Platform: Windows](https://img.shields.io/badge/platform-Windows-0078D6?logo=windows)](https://github.com/happytunesai/MidiEditor_AI/releases)
 [![Hugging Face](https://img.shields.io/badge/%F0%9F%A4%97%20Hugging%20Face-happytunesai-yellow)](https://huggingface.co/happytunesai)
 
-**Version:** 3.0.0
+**Version:** 3.1.0
 **Status:** Release
 
 📥 **[Download Latest Release](https://github.com/happytunesai/MidiEditor_AI/releases/latest)**
@@ -65,6 +65,7 @@ MidiPilot is the AI brain embedded directly in MidiEditor AI. Open the sidebar, 
 | 📝 **Logging Settings**  | Five radio-selectable levels (Off / Errors / Warnings / Info / Debug) with live preview of the lines you'll see at each level, a size-callout warning that escalates with the level, 10 MB file rotation with 3 backups, per-category overrides, and an *Open log file* shortcut |
 | 🔒 **Lock Side Panels During Playback**  | Opt-in setting under *Settings → System & Performance* that restores the legacy v1.4.1-and-earlier behaviour of disabling the side panels for the duration of playback / recording |
 | 🎨 **7 Themes** | MidiEditor AI brand (default), Dark, Light, Classic, Sakura, AMOLED, Material Dark, plus a Follow-OS auto-switch. 10 color presets for note bars |
+| 🌐 **Interface Languages** | Menus, dialogs and messages in another language - *Settings → Appearance → Languages...* downloads the ones offered for your version (German, Spanish, French, Simplified Chinese). English is built in, and a text without a translation is shown in English. Translations are welcome as a pull request - see [translations/README.md](translations/README.md). The website and manual are in German, Spanish and French as well - [manual_i18n/README.md](manual_i18n/README.md) describes how to translate or correct a page |
 | 🎹 **Full MIDI Editor** | Edit, record, and play MIDI files with track/channel/event editing |
 | 🎯 **Agent Mode** | Multi-step agentic loop - AI calls tools iteratively, with granular per-tool-call undo |
 | 🎧 **Creator Mode** | Describe bars in words - MidiPilot steers the MIDI model, every variant is placed in the document to listen to, alone or in context, and you keep one or none; right-click *Regenerate These Bars with MidiPilot...* |
@@ -104,6 +105,7 @@ MidiPilot is the AI brain embedded directly in MidiEditor AI. Open the sidebar, 
 | 🔌 **Multi-Provider** | OpenAI, OpenRouter, Google Gemini, Anthropic Claude, Hugging Face, Ollama, or any OpenAI-compatible endpoint |
 | 🟠 **Claude in MidiPilot** | Claude (Opus, Sonnet, Haiku, Fable) through Anthropic's own Messages API in Simple and Agent mode - live text, reasoning summaries and tool calls, prompt caching across the steps of an Agent run, and the monthly API credits of a Claude Max or Team plan with a key from the linked Console organization |
 | 🗃️ **Provider Profiles** | Save several AI endpoints (provider, base URL, API key, model) under a name and switch with one click from the Provider dropdown - in Settings and in the MidiPilot footer. Every custom endpoint keeps its own model list and favourites; a local server (llama.cpp, LM Studio) needs no API key |
+| 📋 **Tasks** | Write the instructions for a recurring job once, choose them as the task, and a short request is enough from then on - the AI may ask you first, and connected MCP clients work by the same task. Built in: **FFXIV Octet**, which proposes players and instruments for the open piece and then arranges it in a copy tab |
 | 🧠 **Reasoning Support** | Configurable thinking/reasoning effort (None → Max) |
 | 📊 **Token Tracking** | Real-time token & context window usage display with multi-provider normalization |
 | ✏️ **Custom System Prompts** | Edit AI behavior via JSON - no recompiling needed |
@@ -589,7 +591,7 @@ MidiEditor AI includes a built-in **MCP server** that exposes all MidiPilot tool
 
 1. Enable the MCP server in **Settings → MidiPilot AI → MCP Server**
 2. Copy the MCP config JSON to your AI client's configuration
-3. The client discovers the tools automatically and can compose, edit, analyze and save MIDI - 34 by default (the 33 core tools plus MCP's own `switch_document` for driving the open tabs), 40 with FFXIV mode on
+3. The client discovers the tools automatically and can compose, edit, analyze and save MIDI - 35 by default (the 33 core tools plus MCP's own `switch_document` for driving the open tabs and `get_task_instructions` for the chosen task), 41 with FFXIV mode on
 
 ### Quick Setup
 

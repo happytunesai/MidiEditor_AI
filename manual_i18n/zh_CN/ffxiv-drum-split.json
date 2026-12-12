@@ -1,0 +1,590 @@
+{
+  "language": "zh_CN",
+  "page": "ffxiv-drum-split.html",
+  "segments": [
+    {
+      "source": "FFXIV Drum Split | MidiEditor AI Manual",
+      "translation": "",
+      "context": "title"
+    },
+    {
+      "source": "The <b>FFXIV Drum Split</b> tool turns a General MIDI drum track into FFXIV percussion tracks with one click. A typical imported MIDI packs the whole drum kit - kick, snare, toms, hi-hats, cymbals - onto a single track on the drum channel (channel 10). This tool splits that track into separate, correctly named FFXIV instrument tracks, and can optionally transpose the drums onto the pitches of a community drum kit so the percussion is instantly playable in game.",
+      "translation": "",
+      "context": "p",
+      "hints": {
+        "FFXIV Drum Split": [
+          "FFXIV 鼓拆分",
+          "FFXIV 鼓组拆分",
+          "FFXIV 鼓音拆分"
+        ]
+      }
+    },
+    {
+      "source": "&#x1F4A1; <b>Find it in:</b> Toolbar button <img src=\"tools/ffxiv_fix_drums.png\" alt=\"FFXIV Drum Split\" style=\"height:1.1em;vertical-align:middle;\"> or menu <b>Tools &rarr; FFXIV drum split</b>",
+      "translation": "",
+      "context": "p",
+      "hints": {
+        "Tools": [
+          "工具"
+        ],
+        "FFXIV drum split": [
+          "FFXIV 鼓组拆分"
+        ]
+      }
+    },
+    {
+      "source": "1&#xFE0F;&#x20E3; Select the drum track",
+      "translation": "",
+      "context": "h4"
+    },
+    {
+      "source": "The tool works on the current edit track (the track selected in \"Add new events to\"). It scans the track's notes on the drum channel.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "2&#xFE0F;&#x20E3; Preview",
+      "translation": "",
+      "context": "h4"
+    },
+    {
+      "source": "A dialog shows each FFXIV percussion group with the number of notes it will receive from this file. Untick any group you want to leave alone.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "3&#xFE0F;&#x20E3; Split",
+      "translation": "",
+      "context": "h4"
+    },
+    {
+      "source": "One click creates the new tracks right below the source track and moves the drum notes onto them. The whole operation is a single undo step.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "FFXIV Drum Split preview dialog",
+      "translation": "",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "The preview dialog - pitch mapping selector, per-group note counts, and include checkboxes",
+      "translation": "",
+      "context": "div"
+    },
+    {
+      "source": "The Percussion Groups",
+      "translation": "",
+      "context": "h2"
+    },
+    {
+      "source": "FFXIV bard performance has five percussion instruments: <b>Bass Drum</b>, <b>Snare Drum</b>, <b>Cymbal</b>, <b>Bongo</b> and <b>Timpani</b>. The drum split groups the General MIDI drum notes into matching tracks (Timpani is a tonal instrument with its own track and channel, so it is not part of the drum-channel split):",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "New Track",
+      "translation": "",
+      "context": "th"
+    },
+    {
+      "source": "Receives (GM drums)",
+      "translation": "",
+      "context": "th"
+    },
+    {
+      "source": "Kick drums and all toms (FFXIV has no dedicated tom - the toms live on the Bass Drum's pitch range)",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Snares, side stick, hand clap",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Hi-hats, crash, ride, splash and china cymbals",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Bongos, congas, timbales",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Other Percussion",
+      "translation": "",
+      "context": "td>b"
+    },
+    {
+      "source": "Everything without an FFXIV equivalent - tambourine, cowbell, agogo, woodblocks, whistles, triangle, shakers and friends. Kept on its own track so you can decide what to do with it.",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "The new tracks keep all events on the <b>drum channel</b> - the split only changes the track layout. Because the track names match the FFXIV percussion instruments, playback and audio export automatically use the matching FFXIV sound for each track when the FFXIV SoundFont is active.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Pitch Mapping Kits",
+      "translation": "",
+      "context": "h2"
+    },
+    {
+      "source": "The <b>Pitch mapping</b> selector at the top of the dialog controls what happens to the note pitches:",
+      "translation": "",
+      "context": "p",
+      "hints": {
+        "Pitch mapping": [
+          "音高映射"
+        ]
+      }
+    },
+    {
+      "source": "Selection",
+      "translation": "",
+      "context": "th"
+    },
+    {
+      "source": "What It Does",
+      "translation": "",
+      "context": "th"
+    },
+    {
+      "source": "<b>Keep GM drum notes</b><br>(default)",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Pure track split - every note keeps its GM pitch. The FFXIV sound comes from the track name.",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Tidying up a drum track, preparing a file for further manual editing",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "MidiEditor AI (Happy Tunes)",
+      "translation": "",
+      "context": "td>b"
+    },
+    {
+      "source": "The app's house kit: kicks and toms shifted up onto the Bass Drum's range, snares onto the Snare Drum's upper range, crash cymbals anchored on an editing convention - low crashes on C5, china on F#5, high crashes on C6 - and bongos/congas on the Bongo instrument. Hi-hats and rides are deliberately left unmapped and land in \"Other Percussion\", because rhythm cymbals rarely translate 1:1 into FFXIV - decide per song what to keep.",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "A ready-to-play starting point that leaves the song-dependent decisions to you",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Mog Amp",
+      "translation": "",
+      "context": "td>b"
+    },
+    {
+      "source": "Bard Forge 1",
+      "translation": "",
+      "context": "td>b"
+    },
+    {
+      "source": "Bard Forge 2",
+      "translation": "",
+      "context": "td>b"
+    },
+    {
+      "source": "Bard Metal",
+      "translation": "",
+      "context": "td>b"
+    },
+    {
+      "source": "Splits <i>and</i> transposes every drum onto the selected kit's target pitch - kicks and toms are tuned across the Bass Drum's range, snares, cymbals and bongos land on their kit notes. Drums the kit does not map (hi-hats and rides, for example) stay untouched in \"Other Percussion\".",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Making the percussion instantly playable in game with a community drum kit",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "&#x1F3B5; The tracks stay on the drum channel in both modes. In FFXIV playback the <b>track name</b> picks the percussion instrument, so the note pitch is free to carry the kit's tuning.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Your own kits",
+      "translation": "",
+      "context": "h3"
+    },
+    {
+      "source": "The shipped kits are a starting point, not a limit. <b>Edit kits...</b> next to the pitch-mapping selector opens the kit editor, where you can build kits of your own: pick any kit - a shipped one or one of yours - press <b>Duplicate</b>, give the copy a name, and change its mappings. Editing always starts from an existing kit, so you are never staring at an empty table.",
+      "translation": "",
+      "context": "p",
+      "hints": {
+        "Edit kits": [
+          "编辑鼓组"
+        ],
+        "Duplicate": [
+          "复制"
+        ]
+      }
+    },
+    {
+      "source": "The editor shows one tab per FFXIV percussion instrument. Each row maps a <b>GM drum</b> to a <b>target pitch</b>, both spelled out as you set them (\"38 Acoustic Snare\" mapping to \"72 C5\"), so you can see what you are doing without counting note numbers. Add and remove rows freely; a drum you do not map stays untouched in \"Other Percussion\".",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "The kit editor: kit list on the left, mapping tabs with the A/B speaker column on the right",
+      "translation": "",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "The kit editor - shipped kits marked and read-only on the left, one mapping tab per FFXIV instrument with named drums, named pitches and the A/B speaker column",
+      "translation": "",
+      "context": "div"
+    },
+    {
+      "source": "Two things are fixed on purpose. The instrument groups and their program numbers cannot be changed - they are how playback and export recognise the percussion instrument, so a renamed group would fall silent in game. And the pitches you can target are limited to the range a bard can actually play. Save tells you when a kit breaks a rule, including the most common mistake: mapping the same GM drum twice, which would ask one drum to sound on two instruments at once.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "You do not have to map blind: the speaker button on each row plays the <b>GM drum first and the mapped FFXIV pitch right after</b>, back to back, so your ears can judge whether the target fits the source. <b>Preview group</b> plays all of a tab's mapped pitches as a run in drum order - the quickest way to hear whether a tom line still runs like a tom line. The status line under the buttons always says what is playing, or the reason nothing can (playback running, the instrument muted in the SoundFont Equalizer, the built-in synthesizer not selected as output).",
+      "translation": "",
+      "context": "p",
+      "hints": {
+        "Preview group": [
+          "预览整组"
+        ]
+      }
+    },
+    {
+      "source": "The FFXIV half of the comparison comes from the FFXIV SoundFont. For the GM half, a General MIDI SoundFont has to be loaded alongside it - the FFXIV font itself contains no GM drum kit. Enable one (for example GeneralUser GS, available via <b>Settings &rarr; Midi I/O &rarr; Download Default...</b>) and keep it BELOW the FFXIV font in the priority list; the editor tells you when the GM half is unavailable and previews just the FFXIV side then.",
+      "translation": "",
+      "context": "p",
+      "hints": {
+        "Settings": [
+          "设置"
+        ],
+        "Midi I/O": [
+          "MIDI 输入/输出"
+        ],
+        "Download Default": [
+          "下载默认音色库"
+        ]
+      }
+    },
+    {
+      "source": "Kit editor demo with sound: A/B audition and creating an own kit",
+      "translation": "",
+      "context": "attr:aria-label video"
+    },
+    {
+      "source": "Sorry, your browser doesn't support embedded video. <a href=\"screenshots/ffxiv-drum-split_kit-preview-audio.webm\">Download the clip</a>.",
+      "translation": "",
+      "context": "video"
+    },
+    {
+      "source": "&#x1F50A; Turn your sound on - this clip keeps its audio. The A/B speaker plays the GM drum and its FFXIV target back to back, then a kit is duplicated, edited and saved as an own kit",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Your kits are stored with your settings, appear in the pitch-mapping selector right after the shipped ones, and can be deleted from the editor. The shipped kits cannot be overwritten or deleted, so a botched experiment never costs you the originals.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Kit Note Tables",
+      "translation": "",
+      "context": "h3"
+    },
+    {
+      "source": "Click a kit to see its complete GM-drum-to-pitch mapping:",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "MidiEditor AI (Happy Tunes) - full note mapping",
+      "translation": "",
+      "context": "summary"
+    },
+    {
+      "source": "FFXIV Track",
+      "translation": "",
+      "context": "th"
+    },
+    {
+      "source": "GM Drum (source)",
+      "translation": "",
+      "context": "th"
+    },
+    {
+      "source": "Target Pitch",
+      "translation": "",
+      "context": "th"
+    },
+    {
+      "source": "35 - Kick 2 (Acoustic Bass Drum)",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "36 - Kick 1 (Bass Drum 1)",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "41 - Low Floor Tom",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "43 - High Floor Tom",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "45 - Low Tom",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "47 - Low-Mid Tom",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "48 - High-Mid Tom",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "50 - High Tom",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "38 - Snare 1 (Acoustic)",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "40 - Snare 2 (Electric)",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "49 - Crash 1",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "52 - China Cymbal",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "57 - Crash 2",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "60 - Hi Bongo",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "61 - Low Bongo",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "62 - Mute Hi Conga",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "63 - Open Hi Conga",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "64 - Low Conga",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Not mapped (stays in \"Other Percussion\" on the drum channel): hi-hats (42/44/46), rides (51/53/59), splash (55) and all remaining GM percussion - rhythm cymbals are a per-song editing decision.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Mog Amp - full note mapping",
+      "translation": "",
+      "context": "summary"
+    },
+    {
+      "source": "55 - Splash Cymbal",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Not mapped: hi-hats (42/44/46), rides (51/53/59), congas (62-64) and all remaining GM percussion.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Bard Forge 1 - full note mapping",
+      "translation": "",
+      "context": "summary"
+    },
+    {
+      "source": "60 (C4, unchanged)",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "61 (C#4, unchanged)",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Bard Forge 2 - full note mapping",
+      "translation": "",
+      "context": "summary"
+    },
+    {
+      "source": "Bard Metal - full note mapping",
+      "translation": "",
+      "context": "summary"
+    },
+    {
+      "source": "39 - Hand Clap",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Not mapped: hi-hats (42/44/46), rides (51/53/59), china (52), splash (55) and all remaining GM percussion.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "FFXIV Drum Split with a pitch mapping kit selected",
+      "translation": "",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "A kit selected - the groups follow the kit's note tables, unmapped drums go to Other Percussion",
+      "translation": "",
+      "context": "div"
+    },
+    {
+      "source": "Demo",
+      "translation": "",
+      "context": "h2"
+    },
+    {
+      "source": "FFXIV Drum Split demo",
+      "translation": "",
+      "context": "attr:aria-label video"
+    },
+    {
+      "source": "Watch the FFXIV Drum Split demo video",
+      "translation": "",
+      "context": "video>a"
+    },
+    {
+      "source": "One GM drum track on channel 10 &rarr; separate FFXIV percussion tracks, in one click",
+      "translation": "",
+      "context": "div"
+    },
+    {
+      "source": "Options",
+      "translation": "",
+      "context": "h2"
+    },
+    {
+      "source": "<b>Include checkboxes</b> - untick a group and its notes stay where they are (or flow into \"Other Percussion\" when that group is ticked)",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "<b>Other Percussion</b> - collects every drum note the mapping does not cover, plus any other events on the drum channel, so nothing is ever silently dropped",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "<b>Overlapping notes</b> - drum lines often stack same-pitch notes to reinforce a hit, and a pitch-mapping kit can also land two GM drums (e.g. both kicks) on the same target pitch. FFXIV can only sound one at a time, so stacked hits play sequentially and change the beat. Per output track and pitch, the split keeps the earliest note of each overlapping cluster (when several start together, the longest - then loudest - hit wins) and either <b>removes</b> the rest (default, recommended), <b>moves</b> them to a separate \"Overlaps\" track, or <b>keeps</b> everything. The \"Overlaps\" track is created muted - it is a holding pen for reviewing what was pulled out, not part of the arrangement.",
+      "translation": "",
+      "context": "li",
+      "hints": {
+        "Overlapping notes": [
+          "重叠音符"
+        ]
+      }
+    },
+    {
+      "source": "<b>Remove the original drum track if it becomes empty</b> - deletes the source track after the split, but only when no events would be lost (time signatures, lyrics and other meta events on the track always keep it alive)",
+      "translation": "",
+      "context": "li",
+      "hints": {
+        "Remove the original drum track if it becomes empty": [
+          "若原始鼓轨道变空则将其移除"
+        ]
+      }
+    },
+    {
+      "source": "FFXIV Drum Split dialog with a kit selected and the Overlapping notes option",
+      "translation": "",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "A kit selected with the Overlapping notes option - redundant stacked hits are removed by default",
+      "translation": "",
+      "context": "div"
+    },
+    {
+      "source": "Undo &amp; Re-running",
+      "translation": "",
+      "context": "h2"
+    },
+    {
+      "source": "The entire split is a <b>single undo action</b> - press <b>Ctrl+Z</b> to restore the original drum track exactly",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "Splitting a track that is itself the product of a previous drum split (a track named Bass Drum, Snare Drum, Cymbal, Bongo or Other Percussion) asks for confirmation first - with a kit selected, a second pass could re-map notes that are already on their kit pitches",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "<b>Split first, fine-tune after</b> - the new tracks are ordinary tracks; move, delete or edit notes freely once the split is done",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "<b>Pick the kit that matches your in-game setup</b> - the kits differ in where kicks, toms and cymbals land; choose the one your performance group uses",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "<b>Combine with Fix X|V Channels</b> - run the <a href=\"ffxiv-channel-fixer.html\">channel fixer</a> afterwards to set up the rest of the arrangement; it recognizes the new percussion tracks by name",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "<b>Watch the voice budget</b> - dense cymbal patterns eat FFXIV voices quickly; the <a href=\"ffxiv-voice-limiter.html\">Voice Limiter</a> shows the load per lane",
+      "translation": "",
+      "context": "li"
+    }
+  ]
+}

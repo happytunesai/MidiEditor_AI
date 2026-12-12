@@ -694,7 +694,7 @@ MidiPilotWidget::MidiPilotWidget(MainWindow *mainWindow, QWidget *parent)
                       QString::fromUtf8("\u26A0 ")
                           + tr("Agent self-healing retry %1/%2: %3")
                                 .arg(QString::number(attempt), QString::number(maxAttempts), shortReason));
-        setStatus(tr("Retrying (%1/%2)...").arg(attempt).arg(maxAttempts), "orange");
+        setStatus(tr("Retrying (%1/%2)...").arg(attempt).arg(maxAttempts), "busy");
     });
     connect(_agentRunner, &AgentRunner::tokenUsageUpdated, this, [this](int pt, int ct, int /*tt*/) {
         _lastPromptTokens = pt;
@@ -1508,7 +1508,7 @@ void MidiPilotWidget::setupSetupPrompt() {
             desc = tr("Click the refresh button next to the model list to load the models "
                       "of your ChatGPT plan, then pick one.");
         }
-        // Not "orange": that colour runs the busy animation, whose rotating
+        // Not "busy": that kind runs the busy animation, whose rotating
         // messages would replace this hint after a second or two.
         setStatus(status, "red");
         if (_setupDescLabel)
@@ -1520,7 +1520,7 @@ void MidiPilotWidget::setupSetupPrompt() {
         selectFooterModel(_client->model());
         _modelCombo->blockSignals(false);
     } else {
-        setStatus(tr("Not configured"), "orange");
+        setStatus(tr("Not configured"), "notice");
     }
     // The FFXIV checkbox follows the setting whether or not a provider is
     // configured (the settings page has the last word on it). The setting is
@@ -1661,7 +1661,7 @@ void MidiPilotWidget::onRefreshModels()
     if (AiProviderIds::isChatGpt(provider)) {
         ChatGptAuth *auth = ChatGptAuth::instance();
         if (!auth || !chatGptPlanReady()) {
-            setStatus(tr("Sign in with ChatGPT in Settings first."), "orange");
+            setStatus(tr("Sign in with ChatGPT in Settings first."), "notice");
             return;
         }
         if (_refreshModelsButton)
@@ -1681,7 +1681,7 @@ void MidiPilotWidget::onRefreshModels()
         ProviderProfileStore::modelScopeId(provider, baseUrl, apiKey);
     if (scope.isEmpty()) {
         setStatus(tr("Set the endpoint's base URL in MidiPilot Settings first."),
-                  "orange");
+                  "notice");
         return;
     }
 
@@ -1998,7 +1998,7 @@ void MidiPilotWidget::onNewChat() {
     if (_isAgentRunning || _simpleRetryPending || (_client && _client->isBusy())) {
         abortActiveRequest();
         setStatus(tr("Stopped the running request — click New Chat again to clear"),
-                  "orange");
+                  "notice");
         return;
     }
 
@@ -2302,8 +2302,10 @@ bool MidiPilotWidget::sendCurrentPrompt(bool withAttachments) {
         return false;
     }
 
+    // The two refusals below are notices: the request or run they refer to keeps
+    // its own animation, they do not start one.
     if (_client->isBusy()) {
-        setStatus(tr("Processing..."), "orange");
+        setStatus(tr("Processing..."), "notice");
         return false;
     }
 
@@ -2315,7 +2317,7 @@ bool MidiPilotWidget::sendCurrentPrompt(bool withAttachments) {
     // input while the real run continues. Ask the RUNNER, not the flag:
     // _isAgentRunning can be stale, isRunning() cannot.
     if (_agentRunner && _agentRunner->isRunning()) {
-        setStatus(tr("Agent running..."), "orange");
+        setStatus(tr("Agent running..."), "notice");
         return false;
     }
 
@@ -2478,7 +2480,7 @@ bool MidiPilotWidget::sendCurrentPrompt(bool withAttachments) {
 
     // Add "thinking" indicator (Simple mode only; Agent uses steps widget)
 
-    setStatus(tr("Processing..."), "orange");
+    setStatus(tr("Processing..."), "busy");
     _inputField->setEnabled(false);
     _sendButton->setEnabled(false);
     setConnectionControlsEnabled(false);
@@ -2977,7 +2979,7 @@ void MidiPilotWidget::onErrorOccurred(const AiError &error) {
                           + tr("Self-healing retry %1/%2: %3")
                                 .arg(QString::number(_simpleRetryCount), QString::number(_simpleMaxRetries),
                                      shortReason));
-        setStatus(tr("Retrying (%1/%2)...").arg(_simpleRetryCount).arg(_simpleMaxRetries), "orange");
+        setStatus(tr("Retrying (%1/%2)...").arg(_simpleRetryCount).arg(_simpleMaxRetries), "busy");
 
         // Remove the user message we appended on the original send so
         // the replay doesn't double-append it.
@@ -3770,7 +3772,7 @@ void MidiPilotWidget::useOpenAiKeyInstead() {
     if (MidiPilotAuth::shouldDeferConnectionReload(
             _client->isBusy(), _isAgentRunning || (_agentRunner && _agentRunner->isRunning()),
             _simpleRetryPending)) {
-        setStatus(tr("Wait for the current request to finish, then switch."), "orange");
+        setStatus(tr("Wait for the current request to finish, then switch."), "notice");
         return;
     }
     if (_client->provider() == AiProviderIds::openAi())
@@ -4103,7 +4105,7 @@ void MidiPilotWidget::onAgentStepsPlanned(int firstStep, const QList<UiText> &la
 
 void MidiPilotWidget::onAgentStepStarted(int step, const UiText &stepLabel) {
     const QString toolName = stepLabel.display();
-    setStatus(tr("Agent step %1: %2...").arg(QString::number(step), toolName), "orange");
+    setStatus(tr("Agent step %1: %2...").arg(QString::number(step), toolName), "busy");
 
     // "Seal" the current thought block (if any) by appending a footer that
     // links it to the tool call it triggered, then drop the pointer so the
@@ -4159,19 +4161,20 @@ void MidiPilotWidget::onAgentStepCompleted(int step, const QString &toolName, co
     }
     // Color-code the footer status to match the step outcome:
     //   OK       → green   (matches the green check in the Steps widget)
-    //   retrying → orange  (still in progress)
+    //   waiting  → notice  (orange; the run goes on to write its reply)
+    //   retrying → busy    (orange; still in progress)
     //   failed   → red     (terminal failure)
     QString label;
     QString color;
     if (awaitsUser) {
         label = tr("waiting for your answer", "agent step");
-        color = QStringLiteral("orange");
+        color = QStringLiteral("notice");
     } else if (success) {
         label = tr("OK", "agent step");
         color = QStringLiteral("green");
     } else if (recoverable) {
         label = tr("retrying", "agent step");
-        color = QStringLiteral("orange");
+        color = QStringLiteral("busy");
     } else {
         label = tr("failed", "agent step");
         color = QStringLiteral("red");
@@ -4234,7 +4237,7 @@ void MidiPilotWidget::onAgentStepCompleted(int step, const QString &toolName, co
         QPointer<MidiPilotWidget> self(this);
         QTimer::singleShot(700, this, [self]() {
             if (!self || !self->_isAgentRunning) return;
-            self->setStatus(MidiPilotWidget::tr("Thinking\xE2\x80\xA6"), QStringLiteral("orange"));
+            self->setStatus(MidiPilotWidget::tr("Thinking\xE2\x80\xA6"), QStringLiteral("busy"));
         });
     }
 
@@ -4646,11 +4649,14 @@ void MidiPilotWidget::addChatBubble(const QString &role, const QString &text) {
 void MidiPilotWidget::setStatus(const QString &text, const QString &color) {
     _statusLabel->setText(text);
 
-    bool isProcessing = (color == "orange");
-    bool isError = (color == "red");
+    // The colour key names the kind of line: "busy" = work in flight, "notice" =
+    // a hint or refusal that starts nothing; both have the orange look.
+    const MidiPilotStatus::Kind kind = MidiPilotStatus::kindFor(color);
+    const bool isOrange = kind == MidiPilotStatus::Kind::Busy || kind == MidiPilotStatus::Kind::Notice;
+    const bool isError = kind == MidiPilotStatus::Kind::Error;
 
     QString bgColor, textColor, dotColor;
-    if (isProcessing) {
+    if (isOrange) {
         bgColor = "#FFF3E0"; textColor = "#E65100"; dotColor = "#FF9800";
     } else if (isError) {
         bgColor = "#FFEBEE"; textColor = "#C62828"; dotColor = "#EF5350";
@@ -4665,15 +4671,28 @@ void MidiPilotWidget::setStatus(const QString &text, const QString &color) {
     _statusDots->setStyleSheet(
         QString("font-size: 13px; color: %1;").arg(dotColor));
 
-    // Keep the animated dots + cycling fun-messages running while either an
-    // explicit "processing" status is set OR the agent loop is still in
-    // flight (so a green "Step N: OK" flash does not freeze the bar between
-    // steps).
-    if (isProcessing || _isAgentRunning) {
+    // The animated dots + cycling fun-messages run only while work is in flight:
+    // a "busy" line starts them, a notice keeps them when a request, an agent
+    // run or a pending retry is still going (it never starts them on an idle
+    // panel), and while the agent loop is in flight a green "Step N: OK" flash
+    // does not freeze the bar between steps (MidiPilotStatus::animates).
+    // Same in-flight test as the connection-reload deferral; the runner's own
+    // state counts too, since _isAgentRunning can be stale.
+    const bool workInFlight = _isAgentRunning || _simpleRetryPending
+                              || (_client && _client->isBusy())
+                              || (_agentRunner && _agentRunner->isRunning());
+    if (MidiPilotStatus::animates(kind, _isAgentRunning, workInFlight)) {
         if (!_statusTimer->isActive()) {
             _dotPhase = 0;
             _msgPhase = 0;
             _statusTimer->start();
+        }
+        if (kind == MidiPilotStatus::Kind::Notice) {
+            // A notice during running work: the dots go on, and the phrase cycle
+            // restarts one step later, so the notice stays readable for a full
+            // phrase period (about 10 s) before the working phrases resume.
+            _dotPhase = 0;
+            _msgPhase = 1;
         }
     } else {
         _statusTimer->stop();
@@ -5699,7 +5718,7 @@ void MidiPilotWidget::doSaveConversation()
     }
     data[QStringLiteral("messages")] = storedMessages;
     if (!attachmentsSaved)
-        setStatus(tr("Some attachments could not be saved with the conversation"), "orange");
+        setStatus(tr("Some attachments could not be saved with the conversation"), "notice");
 
     QJsonObject usage;
     usage[QStringLiteral("prompt")] = _totalPromptTokens;
@@ -6010,7 +6029,7 @@ void MidiPilotWidget::loadConversation(const QString &id)
     if (_isAgentRunning || _simpleRetryPending || (_client && _client->isBusy())) {
         abortActiveRequest();
         setStatus(tr("Stopped the running request — open the conversation again to load it"),
-                  "orange");
+                  "notice");
         return;
     }
 
@@ -6212,7 +6231,7 @@ void MidiPilotWidget::loadPresetForFile(const QString &midiPath) {
                currentProvider, obj.value(QStringLiteral("provider_profile")).toString(),
                obj.value(QStringLiteral("provider")).toString())) {
         setStatus(tr("This file's preset names another provider - keeping your ChatGPT plan."),
-                  "orange");
+                  "notice");
     }
     bool profileApplied = false;
     const QString profileName = (requestInFlight || !presetMayChangeProvider) ? QString() :

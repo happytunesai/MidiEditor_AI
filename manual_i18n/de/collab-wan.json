@@ -1,0 +1,401 @@
+{
+  "language": "de",
+  "page": "collab-wan.html",
+  "segments": [
+    {
+      "source": "WAN Live Session | MidiEditor AI Manual",
+      "translation": "WAN-Live-Sitzung | MidiEditor AI Handbuch",
+      "context": "title"
+    },
+    {
+      "source": "Real-time MIDI co-editing across the internet. WebRTC + DTLS, Cloudflare Worker rendezvous, 4-character codes, NAT traversal via STUN.",
+      "translation": "Gemeinsames Bearbeiten von MIDI in Echtzeit über das Internet. WebRTC + DTLS, Rendezvous über einen Cloudflare Worker, Codes mit 4 Zeichen, NAT-Durchquerung über STUN.",
+      "context": "meta:description"
+    },
+    {
+      "source": "&#x1F310; WAN Live Session",
+      "translation": "&#x1F310; WAN-Live-Sitzung",
+      "context": "h1"
+    },
+    {
+      "source": "Same realtime co-editing as <a href=\"collab-lan.html\">LAN Live</a>, but across the internet. WebRTC carries the data with DTLS encryption. A tiny Cloudflare Worker handles the introduction (rendezvous), then the peers talk directly - the Worker never sees your MIDI traffic. Up to 8 joiners per session.",
+      "translation": "Dasselbe gemeinsame Bearbeiten in Echtzeit wie bei <a href=\"collab-lan.html\">LAN Live</a>, nur über das Internet. WebRTC trägt die Daten mit DTLS-Verschlüsselung. Ein winziger Cloudflare Worker übernimmt die Vorstellung (Rendezvous), danach sprechen die Teilnehmer direkt miteinander - der Worker sieht deinen MIDI-Verkehr nie. Bis zu 8 Beitretende pro Sitzung.",
+      "context": "p"
+    },
+    {
+      "source": "When you click <em>Start WAN Live Session</em> a mode picker asks <em>Edit</em> (everyone can edit, the behaviour described here) or <em>Show</em> (one peer at a time holds the hat, everyone else watches). See the <a href=\"collab-show-mode.html\">Show Mode page</a> for the hat-passing + follow-the-host details. The <a href=\"collab-chat.html\">in-session chat panel</a> appears in the lower sidebar in both modes.",
+      "translation": "Wenn du auf <em>WAN-Live-Sitzung starten</em> klickst, fragt eine Modusauswahl nach <em>Bearbeiten</em> (alle können bearbeiten, das hier beschriebene Verhalten) oder <em>Präsentieren</em> (immer ein Teilnehmer hält das Bearbeitungsrecht, alle anderen schauen zu). Einzelheiten zur Weitergabe des Bearbeitungsrechts und zum Mitfolgen des Hosts stehen auf der <a href=\"collab-show-mode.html\">Seite zum Präsentationsmodus</a>. Das <a href=\"collab-chat.html\">Chat-Fenster der Sitzung</a> erscheint in beiden Modi in der unteren Seitenleiste.",
+      "context": "p"
+    },
+    {
+      "source": "A Live Session shares a single document. While one is running, the <a href=\"editor-groups.html\">tabs and editor groups</a> are locked to the session document - any other tabs stay put and reopen for editing the moment the session ends. You can still keep several files open in tabs before you start.",
+      "translation": "Eine Live-Sitzung teilt genau ein Dokument. Solange sie läuft, sind die <a href=\"editor-groups.html\">Tabs und Editorgruppen</a> an das Sitzungsdokument gebunden - alle anderen Tabs bleiben stehen und lassen sich wieder bearbeiten, sobald die Sitzung endet. Vor dem Start kannst du trotzdem mehrere Dateien in Tabs offen halten.",
+      "context": "p"
+    },
+    {
+      "source": "PC 1 - Host",
+      "translation": "PC 1 - Host",
+      "context": "div"
+    },
+    {
+      "source": "Edits flow over WebRTC + DTLS",
+      "translation": "Änderungen fließen über WebRTC + DTLS",
+      "context": "div"
+    },
+    {
+      "source": "WAN sync",
+      "translation": "WAN-Sync",
+      "context": "div"
+    },
+    {
+      "source": "PC 2 - Joiner",
+      "translation": "PC 2 - Beitretender",
+      "context": "div"
+    },
+    {
+      "source": "Sees host's edits over the internet",
+      "translation": "Sieht die Änderungen des Hosts über das Internet",
+      "context": "div"
+    },
+    {
+      "source": "Two screen captures from a real WAN session over the internet. Same ~1 s tick rate as LAN, plus the round-trip latency of your link.",
+      "translation": "Zwei Bildschirmaufnahmen aus einer echten WAN-Sitzung über das Internet. Derselbe Takt von ~1 s wie im LAN, dazu die Laufzeit deiner Verbindung.",
+      "context": "p"
+    },
+    {
+      "source": "Cloudflare<br><small>Worker + KV</small>",
+      "translation": "Cloudflare<br><small>Worker + KV</small>",
+      "context": "div"
+    },
+    {
+      "source": "<span class=\"phase-label cf\">Phase 1 (orange):</span> Both peers exchange SDPs with Cloudflare in parallel (4-character code, ~5 KB total) - <span class=\"phase-label dtls\">Phase 2 (green/blue):</span> direct DTLS bypasses Cloudflare, MIDI traffic is peer-to-peer",
+      "translation": "<span class=\"phase-label cf\">Phase 1 (orange):</span> Beide Teilnehmer tauschen ihre SDPs parallel mit Cloudflare aus (4-stelliger Code, insgesamt ~5 KB) - <span class=\"phase-label dtls\">Phase 2 (grün/blau):</span> Direktes DTLS umgeht Cloudflare, der MIDI-Verkehr läuft von Teilnehmer zu Teilnehmer",
+      "context": "div"
+    },
+    {
+      "source": "The Cloudflare Worker is just a 5-minute-TTL mailbox - it sees the SDPs but never your MIDI traffic. Want full quota / a custom domain / your own logs? <a href=\"collab-cloudflare.html\"><b>Self-host the Cloudflare rendezvous</b> &rarr;</a>",
+      "translation": "Der Cloudflare Worker ist nur ein Postfach mit 5 Minuten Lebensdauer - er sieht die SDPs, aber nie deinen MIDI-Verkehr. Du willst das volle Kontingent, eine eigene Domain oder eigene Logs? <a href=\"collab-cloudflare.html\"><b>Das Cloudflare-Rendezvous selbst hosten</b> &rarr;</a>",
+      "context": "p"
+    },
+    {
+      "source": "WAN Live is for everyone <em>not</em> on the same LAN: remote bandmate, friend in another city, classroom-from-home. Up to 8 joiners per session (host + 7 others). The same diff/apply pipeline as LAN, so the editing experience is identical - just routed through a Cloudflare Worker for the initial handshake and then peer-to-peer over DTLS-encrypted WebRTC.",
+      "translation": "WAN Live ist für alle, die <em>nicht</em> im selben LAN sind: Bandkollegen in der Ferne, Freunde in einer anderen Stadt, Unterricht von zu Hause aus. Bis zu 8 Beitretende pro Sitzung (Host + 7 weitere). Dieselbe Diff-/Anwendungs-Pipeline wie im LAN, das Bearbeiten fühlt sich also gleich an - nur dass der erste Handshake über einen Cloudflare Worker läuft und danach alles direkt zwischen den Teilnehmern über DTLS-verschlüsseltes WebRTC.",
+      "context": "p"
+    },
+    {
+      "source": "For users on the same network, prefer <a href=\"collab-lan.html\">LAN Live Session</a> - same UX, no internet involved, lowest possible latency.",
+      "translation": "Wenn ihr im selben Netzwerk seid, nimm besser die <a href=\"collab-lan.html\">LAN-Live-Sitzung</a> - gleiche Bedienung, kein Internet im Spiel, die geringstmögliche Latenz.",
+      "context": "p"
+    },
+    {
+      "source": "Host opens a MIDI file, picks <em>Collab &rarr; Start WAN Live Session&hellip;</em>.",
+      "translation": "Der Host öffnet eine MIDI-Datei und wählt <em>Zusammenarbeit &rarr; WAN-Live-Sitzung starten&hellip;</em>.",
+      "context": "li"
+    },
+    {
+      "source": "A 4-character code appears. Click <em>Copy invite</em> to grab a paste-ready message.",
+      "translation": "Ein 4-stelliger Code erscheint. Klicke auf <em>Einladung kopieren</em>, um eine fertige Nachricht zum Einfügen zu erhalten.",
+      "context": "li"
+    },
+    {
+      "source": "Each joiner picks <em>Collab &rarr; Join WAN Live Session&hellip;</em> and types the code.",
+      "translation": "Jeder Beitretende wählt <em>Zusammenarbeit &rarr; WAN-Live-Sitzung beitreten&hellip;</em> und gibt den Code ein.",
+      "context": "li"
+    },
+    {
+      "source": "~5-10&nbsp;s of ICE / DTLS handshake, then everyone is connected. Status bar shows <code>LIVE [Online] &middot; N peer(s)</code>.",
+      "translation": "~5-10&nbsp;s ICE-/DTLS-Handshake, dann sind alle verbunden. Die Statusleiste zeigt <code>LIVE [Online] &middot; N peer(s)</code>.",
+      "context": "li"
+    },
+    {
+      "source": "Connection Test",
+      "translation": "Verbindungstest",
+      "context": "h2"
+    },
+    {
+      "source": "Open <em>Settings &rarr; Collaboration &rarr; Test connection</em> before starting a real session. The test runs in three stages:",
+      "translation": "Öffne <em>Einstellungen &rarr; Zusammenarbeit &rarr; Verbindung testen</em>, bevor du eine echte Sitzung startest. Der Test läuft in drei Stufen:",
+      "context": "p"
+    },
+    {
+      "source": "<b>Pre-flight ping</b> - <code>GET /health</code> against your configured rendezvous URL. 5-second timeout. Surfaces unreachable servers / firewall blocks within seconds.",
+      "translation": "<b>Ping vorab</b> - <code>GET /health</code> gegen die konfigurierte Rendezvous-URL. Zeitlimit 5 Sekunden. Zeigt unerreichbare Server und Firewall-Sperren innerhalb weniger Sekunden.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Rendezvous round-trip</b> - posts a session, receives a code, the in-process &quot;peer&quot; verifies the code, posts an offer, the &quot;host&quot; reads it.",
+      "translation": "<b>Rendezvous-Rundlauf</b> - sendet eine Sitzung, erhält einen Code; der „Teilnehmer“ im selben Prozess prüft den Code und sendet ein Offer, der „Host“ liest es.",
+      "context": "li"
+    },
+    {
+      "source": "<b>WebRTC loopback</b> - both transports run inside this same process, do an ICE / DTLS handshake against each other via local host candidates, then send a single ping/pong frame.",
+      "translation": "<b>WebRTC-Loopback</b> - beide Transporte laufen im selben Prozess, führen über lokale Host-Kandidaten einen ICE-/DTLS-Handshake miteinander durch und senden dann einen einzelnen Ping-/Pong-Frame.",
+      "context": "li"
+    },
+    {
+      "source": "The result is one of four buckets:",
+      "translation": "Das Ergebnis fällt in einen von vier Bereichen:",
+      "context": "p"
+    },
+    {
+      "source": "Connection works",
+      "translation": "Verbindung funktioniert",
+      "context": "h4"
+    },
+    {
+      "source": "Rendezvous fast, handshake clean. Real WAN sessions will work.",
+      "translation": "Rendezvous schnell, Handshake sauber. Echte WAN-Sitzungen werden funktionieren.",
+      "context": "p"
+    },
+    {
+      "source": "Connection works, slower than expected",
+      "translation": "Verbindung funktioniert, aber langsamer als erwartet",
+      "context": "h4"
+    },
+    {
+      "source": "Successful but rendezvous or handshake took longer than 3&nbsp;s. Real sessions still work; consider raising <em>ICE timeout</em> if your network is consistently slow.",
+      "translation": "Erfolgreich, aber Rendezvous oder Handshake haben länger als 3&nbsp;s gedauert. Echte Sitzungen funktionieren trotzdem; erhöhe bei dauerhaft langsamem Netz den <em>ICE-Timeout</em>.",
+      "context": "p"
+    },
+    {
+      "source": "Test inconclusive",
+      "translation": "Test nicht eindeutig",
+      "context": "h4"
+    },
+    {
+      "source": "Rendezvous worked but the WebRTC loopback didn't. Most often this is NAT hairpinning - some routers don't loop their own public IP back to themselves. <em>Real two-PC sessions usually still work</em>. Verify by hosting on one PC and joining from another.",
+      "translation": "Das Rendezvous hat funktioniert, der WebRTC-Loopback nicht. Meist liegt das am NAT-Hairpinning - manche Router leiten ihre eigene öffentliche IP nicht an sich selbst zurück. <em>Echte Sitzungen mit zwei PCs funktionieren meistens trotzdem</em>. Prüfe es, indem du auf einem PC hostest und von einem anderen beitrittst.",
+      "context": "p"
+    },
+    {
+      "source": "Connection failed",
+      "translation": "Verbindung fehlgeschlagen",
+      "context": "h4"
+    },
+    {
+      "source": "Either the rendezvous is unreachable (URL wrong, firewall block, DNS) or the WebRTC stack couldn't bind locally. The dialog includes a specific failure stage and reason - usually the firewall, see <a href=\"#firewall\">below</a>.",
+      "translation": "Entweder ist das Rendezvous nicht erreichbar (falsche URL, Firewall-Sperre, DNS) oder der WebRTC-Stack konnte lokal nichts binden. Der Dialog nennt die genaue Stufe und den Grund des Fehlers - meistens ist es die Firewall, siehe <a href=\"#firewall\">unten</a>.",
+      "context": "p"
+    },
+    {
+      "source": "The test is non-destructive and can be re-run any time you change network settings. With Collab disabled, the button stays clickable so you can verify your setup before opting in.",
+      "translation": "Der Test verändert nichts und lässt sich jederzeit wiederholen, wenn du Netzwerkeinstellungen änderst. Auch bei deaktivierter Zusammenarbeit bleibt die Schaltfläche anklickbar, damit du deine Einrichtung prüfen kannst, bevor du die Funktion aktivierst.",
+      "context": "p"
+    },
+    {
+      "source": "ICE, STUN, gathering timeout",
+      "translation": "ICE, STUN, Zeitlimit beim Sammeln",
+      "context": "h2"
+    },
+    {
+      "source": "WebRTC needs to discover candidate IP/port pairs that two peers can use to reach each other. That's ICE (Interactive Connectivity Establishment), and it relies on a STUN server to learn each peer's public IP. MidiEditor ships with a default list of free public STUN endpoints (Google's). For 95% of home / office connections that's all you need.",
+      "translation": "WebRTC muss Kandidaten aus IP-Adresse und Port finden, über die zwei Teilnehmer einander erreichen können. Das ist ICE (Interactive Connectivity Establishment), und es nutzt einen STUN-Server, um die öffentliche IP jedes Teilnehmers zu erfahren. MidiEditor bringt eine Standardliste kostenloser öffentlicher STUN-Endpunkte (die von Google) mit. Für 95 % der Heim- und Büroverbindungen reicht das.",
+      "context": "p"
+    },
+    {
+      "source": "The <em>ICE timeout</em> setting (default 8&nbsp;s) caps how long gathering can take before MidiEditor publishes the SDP with whichever candidates it has. Slow / blocked STUN endpoints can stall gathering otherwise; raising this to 12-15&nbsp;s may help on flaky connections.",
+      "translation": "Die Einstellung <em>ICE-Timeout</em> (Standard 8&nbsp;s) begrenzt, wie lange das Sammeln dauern darf, bevor MidiEditor das SDP mit den bis dahin gefundenen Kandidaten veröffentlicht. Langsame oder blockierte STUN-Endpunkte können das Sammeln sonst aufhalten; auf unsicheren Verbindungen kann ein Wert von 12-15&nbsp;s helfen.",
+      "context": "p"
+    },
+    {
+      "source": "TURN servers (which actually relay traffic when peer-to-peer fails) are <em>not</em> in the bundled list. They cost real bandwidth and we don't pay for one by default. Symmetric NATs (rare on home networks, common on some mobile carriers and VPNs) require a TURN; you can run your own (e.g. Coturn) and add the URL to the rendezvous configuration. See <a href=\"collab-cloudflare.html#turn\">Adding a TURN server</a>.",
+      "translation": "TURN-Server (die den Verkehr tatsächlich weiterleiten, wenn Peer-to-Peer scheitert) sind <em>nicht</em> in der mitgelieferten Liste. Sie verursachen echte Bandbreitenkosten, und wir bezahlen standardmäßig keinen. Symmetrische NATs (selten in Heimnetzen, verbreitet bei manchen Mobilfunkanbietern und VPNs) brauchen einen TURN; du kannst einen eigenen betreiben (z. B. Coturn) und die URL in die Rendezvous-Konfiguration eintragen. Siehe <a href=\"collab-cloudflare.html#turn\">Einen TURN-Server hinzufügen</a>.",
+      "context": "p"
+    },
+    {
+      "source": "Auto-reconnect",
+      "translation": "Automatisch neu verbinden",
+      "context": "h2"
+    },
+    {
+      "source": "When enabled (off by default), a transport failure during a Live Session triggers an automatic re-handshake on the same code, up to <em>Max retry attempts</em> times. Useful for transient flaps - Wi-Fi roam, brief ISP hiccup. Doesn't help when the host restarts and gets a new code; in that case the joiner has to re-enter the new code manually.",
+      "translation": "Wenn aktiviert (standardmäßig aus), löst ein Transportfehler während einer Live-Sitzung einen automatischen neuen Handshake mit demselben Code aus, bis zu <em>Max. Wiederholungsversuche</em> Mal. Nützlich bei kurzen Aussetzern - WLAN-Wechsel, kurze Störung beim Provider. Hilft nicht, wenn der Host neu startet und einen neuen Code bekommt; dann muss der Beitretende den neuen Code von Hand eingeben.",
+      "context": "p"
+    },
+    {
+      "source": "A dropped peer never affects the others - reconnection is per-peer. A failed retry on one joiner doesn't kick everyone else.",
+      "translation": "Ein weggefallener Teilnehmer wirkt sich nie auf die anderen aus - das Neuverbinden läuft pro Teilnehmer. Ein gescheiterter Versuch bei einem Beitretenden wirft nicht alle anderen raus.",
+      "context": "p"
+    },
+    {
+      "source": "Rendezvous",
+      "translation": "Rendezvous",
+      "context": "h2"
+    },
+    {
+      "source": "The Cloudflare Worker is a tiny key-value mailbox. Each session is one short-lived record (5-minute TTL). Joiners post their offer SDPs to the Worker; the host polls a list of pending offers and replies with an answer SDP per joiner. Once both sides have each other's SDP, ICE finds a path between them and DTLS handshakes peer-to-peer - the Worker isn't in the path anymore.",
+      "translation": "Der Cloudflare Worker ist ein winziges Key-Value-Postfach. Jede Sitzung ist ein kurzlebiger Datensatz (5 Minuten Lebensdauer). Beitretende senden ihre Offer-SDPs an den Worker; der Host fragt eine Liste ausstehender Offers ab und antwortet pro Beitretendem mit einem Answer-SDP. Sobald beide Seiten das SDP der jeweils anderen haben, findet ICE einen Weg zwischen ihnen, und DTLS führt den Handshake direkt zwischen den Teilnehmern durch - der Worker ist dann nicht mehr im Weg.",
+      "context": "p"
+    },
+    {
+      "source": "The default URL ships with the build and is shared across all users. For heavier use, custom domains, or full uptime control, deploy your own - see <a href=\"collab-cloudflare.html\">Self-host the Cloudflare rendezvous</a>. Setup takes about five minutes and the free tier covers ~100k sessions/day.",
+      "translation": "Die Standard-URL wird mit dem Build ausgeliefert und von allen Nutzern gemeinsam verwendet. Für stärkere Nutzung, eigene Domains oder volle Kontrolle über die Verfügbarkeit richte einen eigenen ein - siehe <a href=\"collab-cloudflare.html\">Das Cloudflare-Rendezvous selbst hosten</a>. Die Einrichtung dauert etwa fünf Minuten, und der kostenlose Tarif deckt ~100.000 Sitzungen pro Tag ab.",
+      "context": "p"
+    },
+    {
+      "source": "Recovery scenarios",
+      "translation": "Wiederherstellungsszenarien",
+      "context": "h2"
+    },
+    {
+      "source": "<b>Code expired</b> (5-minute TTL) - the rendezvous returns 404 and the join dialog reports &quot;code not found&quot;. Host generates a fresh one.",
+      "translation": "<b>Code abgelaufen</b> (5 Minuten Lebensdauer) - das Rendezvous liefert 404, und der Beitrittsdialog meldet „Code nicht gefunden“. Der Host erzeugt einen neuen.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Host restarted</b> - the new code is different from the old. Joiner's auto-reconnect tries the old code (because we can't re-prompt the user), fails, and the user has to re-enter the new code manually. A documented asymmetry; the alternative was promiscuous code reuse and we picked safety over convenience.",
+      "translation": "<b>Host neu gestartet</b> - der neue Code unterscheidet sich vom alten. Das automatische Neuverbinden des Beitretenden versucht den alten Code (weil wir den Nutzer nicht erneut fragen können), scheitert, und der Nutzer muss den neuen Code von Hand eingeben. Eine dokumentierte Asymmetrie; die Alternative wäre eine wahllose Wiederverwendung von Codes gewesen, und wir haben Sicherheit vor Komfort gestellt.",
+      "context": "li"
+    },
+    {
+      "source": "<b>NAT changed mid-session</b> (e.g. router rebooted, VPN toggled) - ICE re-gathers candidates and tries to recover. May drop briefly. Auto-reconnect catches this if enabled.",
+      "translation": "<b>NAT mitten in der Sitzung geändert</b> (z. B. Router neu gestartet, VPN umgeschaltet) - ICE sammelt die Kandidaten neu und versucht, sich zu erholen. Kann kurz abbrechen. Das automatische Neuverbinden fängt das auf, wenn es aktiviert ist.",
+      "context": "li"
+    },
+    {
+      "source": "<b>16 MiB-frame edit</b> - a single sync hunk exceeded the WebRTC max-message-size cap (e.g. inserting hundreds of measures into a dense file in one action). The status bar shows &quot;Live sync paused - last edit was too large to send&quot;. Save and split the change into smaller steps; the status clears on the next normal sync tick.",
+      "translation": "<b>Änderung mit 16-MiB-Frame</b> - ein einzelner Sync-Hunk hat die Obergrenze der WebRTC-Nachrichtengröße überschritten (z. B. wenn du in einer Aktion Hunderte Takte in eine dichte Datei einfügst). Die Statusleiste zeigt „Live-Sync pausiert - die letzte Änderung war zu groß zum Senden“. Speichere und teile die Änderung in kleinere Schritte auf; die Anzeige verschwindet beim nächsten normalen Sync-Takt.",
+      "context": "li"
+    },
+    {
+      "source": "\"Connection works in browser but not in MidiEditor\"",
+      "translation": "„Die Verbindung funktioniert im Browser, aber nicht in MidiEditor“",
+      "context": "h3"
+    },
+    {
+      "source": "The classic <em>silent firewall block</em>: the rendezvous URL opens fine in a browser (or returns JSON via PowerShell <code>Invoke-WebRequest</code>), but the Connection Test inside MidiEditor times out after 5 s with no specific error. On Windows this almost always means the OS firewall is silently dropping outbound HTTPS from the app without showing the usual <em>\"allow this app to access network\"</em> prompt.",
+      "translation": "Die klassische <em>stille Firewall-Sperre</em>: Die Rendezvous-URL öffnet sich im Browser problemlos (oder liefert JSON über PowerShell <code>Invoke-WebRequest</code>), aber der Verbindungstest in MidiEditor läuft nach 5 s ohne konkrete Fehlermeldung in ein Zeitlimit. Unter Windows heißt das fast immer, dass die Firewall des Betriebssystems den ausgehenden HTTPS-Verkehr der App stillschweigend verwirft, ohne die übliche Nachfrage <em>„Dieser App den Netzwerkzugriff erlauben“</em> anzuzeigen.",
+      "context": "p"
+    },
+    {
+      "source": "Fix on Windows:",
+      "translation": "Lösung unter Windows:",
+      "context": "p>b"
+    },
+    {
+      "source": "Windows Security &rarr; Firewall &amp; network protection &rarr; \"Allow an app through firewall\"",
+      "translation": "Windows-Sicherheit &rarr; Firewall &amp; Netzwerkschutz &rarr; „App durch die Firewall zulassen“",
+      "context": "li>b"
+    },
+    {
+      "source": "Click <em>Change settings</em>, then <em>Allow another app&hellip;</em>",
+      "translation": "Klicke auf <em>Einstellungen ändern</em>, dann auf <em>Andere App zulassen&hellip;</em>",
+      "context": "li"
+    },
+    {
+      "source": "Browse to <code>MidiEditorAI.exe</code> (where you installed the app)",
+      "translation": "Wähle <code>MidiEditorAI.exe</code> aus (dort, wo du die App installiert hast)",
+      "context": "li"
+    },
+    {
+      "source": "Add it, then check both <em>Private</em> and <em>Public</em> boxes",
+      "translation": "Füge sie hinzu und setze dann beide Haken, <em>Privat</em> und <em>Öffentlich</em>",
+      "context": "li"
+    },
+    {
+      "source": "<b>Fix when third-party antivirus is involved</b> (Bitdefender, Norton, Kaspersky, McAfee, ESET, etc.): each AV has its own \"Application Control\" or firewall list. Add an exception for <code>MidiEditorAI.exe</code> there as well. AV-side blocks often happen <em>without</em> any visible prompt because the AV's \"trusted apps\" filter only allows signed / well-known executables by default.",
+      "translation": "<b>Lösung bei Virenschutz eines Drittanbieters</b> (Bitdefender, Norton, Kaspersky, McAfee, ESET usw.): Jeder Virenschutz hat eine eigene Liste unter „Anwendungssteuerung“ oder in der Firewall. Füge dort ebenfalls eine Ausnahme für <code>MidiEditorAI.exe</code> hinzu. Sperren auf Seiten des Virenschutzes treten oft <em>ohne</em> sichtbare Nachfrage auf, weil der Filter für „vertrauenswürdige Apps“ standardmäßig nur signierte oder bekannte ausführbare Dateien zulässt.",
+      "context": "p"
+    },
+    {
+      "source": "Future MidiEditor releases may be code-signed, which usually eliminates the silent-block behaviour on Windows. For unsigned development builds, the firewall exception is a one-time setup.",
+      "translation": "Künftige MidiEditor-Versionen werden möglicherweise codesigniert, was die stille Sperre unter Windows meist beseitigt. Für unsignierte Entwicklungs-Builds ist die Firewall-Ausnahme eine einmalige Einrichtung.",
+      "context": "p"
+    },
+    {
+      "source": "Other common errors",
+      "translation": "Weitere häufige Fehler",
+      "context": "h3"
+    },
+    {
+      "source": "<b>\"Couldn't reach rendezvous\"</b> / Connection Test reports <em>health failed</em>:",
+      "translation": "<b>„Rendezvous nicht erreichbar“</b> / der Verbindungstest meldet <em>/health fehlgeschlagen</em>:",
+      "context": "p"
+    },
+    {
+      "source": "Open the URL in a browser. JSON response = rendezvous works → likely the firewall block above.",
+      "translation": "Öffne die URL in einem Browser. Eine JSON-Antwort heißt: Das Rendezvous funktioniert → vermutlich die oben beschriebene Firewall-Sperre.",
+      "context": "li"
+    },
+    {
+      "source": "404 / 5xx in the browser = rendezvous URL is wrong or Worker isn't deployed. Check Settings &rarr; Collaboration &rarr; <em>Rendezvous URL</em> and re-deploy <a href=\"collab-cloudflare.html\">your Worker</a> if you self-host.",
+      "translation": "404 / 5xx im Browser heißt: Die Rendezvous-URL ist falsch, oder der Worker ist nicht bereitgestellt. Prüfe Einstellungen &rarr; Zusammenarbeit &rarr; <em>Rendezvous-URL</em> und stelle <a href=\"collab-cloudflare.html\">deinen Worker</a> bei Selbsthosting erneut bereit.",
+      "context": "li"
+    },
+    {
+      "source": "DNS not resolving = corporate / hotel network DNS filter. Try a phone hotspot to confirm.",
+      "translation": "DNS wird nicht aufgelöst = DNS-Filter im Firmen- oder Hotelnetz. Probiere zur Bestätigung einen Handy-Hotspot.",
+      "context": "li"
+    },
+    {
+      "source": "<b>\"ICE failed\" / handshake never completes</b>:",
+      "translation": "<b>„ICE failed“ / der Handshake wird nie abgeschlossen</b>:",
+      "context": "p"
+    },
+    {
+      "source": "Both sides on symmetric NAT (rare on home networks, common on some mobile carriers / corporate VPNs). Solution: configure a TURN server - see <a href=\"collab-cloudflare.html#turn\">Adding a TURN server</a>.",
+      "translation": "Beide Seiten hinter symmetrischem NAT (selten in Heimnetzen, verbreitet bei manchen Mobilfunkanbietern und Firmen-VPNs). Lösung: einen TURN-Server einrichten - siehe <a href=\"collab-cloudflare.html#turn\">Einen TURN-Server hinzufügen</a>.",
+      "context": "li"
+    },
+    {
+      "source": "One side blocks UDP entirely. Test with phone hotspot to verify.",
+      "translation": "Eine Seite blockiert UDP vollständig. Prüfe es mit einem Handy-Hotspot.",
+      "context": "li"
+    },
+    {
+      "source": "Try Connection Test on both ends - if both report \"Inconclusive\", NAT hairpinning is the issue, real two-PC sessions usually still work.",
+      "translation": "Führe den Verbindungstest auf beiden Seiten aus - melden beide „Nicht eindeutig“, liegt es am NAT-Hairpinning, und echte Sitzungen mit zwei PCs funktionieren meistens trotzdem.",
+      "context": "li"
+    },
+    {
+      "source": "<b>\"Connected but no edits flow\"</b>:",
+      "translation": "<b>„Verbunden, aber es fließen keine Änderungen“</b>:",
+      "context": "p"
+    },
+    {
+      "source": "Check the <em>review-mode</em> toggle in the Collab menu - if on, incoming hunks queue for manual approval instead of applying.",
+      "translation": "Prüfe den Schalter für den <em>Prüfmodus</em> im Menü Zusammenarbeit - ist er an, werden eingehende Hunks zur manuellen Genehmigung in die Warteschlange gestellt, statt angewendet zu werden.",
+      "context": "li"
+    },
+    {
+      "source": "The two peers might be on different files / different <em>sessionIds</em>. Open the <em>Collaboration</em> tab on both and confirm the head hash matches.",
+      "translation": "Die beiden Teilnehmer haben womöglich verschiedene Dateien bzw. verschiedene <em>sessionIds</em> geöffnet. Öffne auf beiden Seiten den Tab <em>Zusammenarbeit</em> und prüfe, ob der Head-Hash übereinstimmt.",
+      "context": "li"
+    },
+    {
+      "source": "Status bar shows <em>\"Live sync paused - last edit was too large\"</em>? Save and split the change - one frame can't exceed 16 MiB.",
+      "translation": "Die Statusleiste zeigt <em>„Live-Sync pausiert - die letzte Änderung war zu groß“</em>? Speichere und teile die Änderung auf - ein Frame darf 16 MiB nicht überschreiten.",
+      "context": "li"
+    },
+    {
+      "source": "<b>\"This code has already been used\"</b> / 409 from rendezvous:",
+      "translation": "<b>„Dieser Code wurde bereits verwendet“</b> / 409 vom Rendezvous:",
+      "context": "p"
+    },
+    {
+      "source": "Security feature - the worker refuses to overwrite an existing joiner-offer slot. This blocks MITM scanners that would race to claim a code's answer slot ahead of a legitimate joiner. The collision is also caught when two joiners pick the same random ID by accident, which is astronomically rare. Solution: the joiner re-runs <em>Join WAN Live Session</em> - a fresh joinerId is generated each time.",
+      "translation": "Sicherheitsfunktion - der Worker weigert sich, einen bereits belegten Offer-Slot eines Beitretenden zu überschreiben. Das hält MITM-Scanner auf, die sonst versuchen würden, sich den Answer-Slot eines Codes vor einem legitimen Beitretenden zu sichern. Die Kollision wird auch erkannt, wenn zwei Beitretende zufällig dieselbe ID wählen, was astronomisch selten ist. Lösung: Der Beitretende führt <em>WAN-Live-Sitzung beitreten</em> erneut aus - dabei wird jedes Mal eine neue joinerId erzeugt.",
+      "context": "li"
+    },
+    {
+      "source": "\"Session is full\" / 503 from rendezvous:",
+      "translation": "„Sitzung ist voll“ / 503 vom Rendezvous:",
+      "context": "p>b"
+    },
+    {
+      "source": "Soft cap of 8 peers per session. Wait for an existing peer to leave, or start a new session.",
+      "translation": "Weiche Obergrenze von 8 Teilnehmern pro Sitzung. Warte, bis ein Teilnehmer geht, oder starte eine neue Sitzung.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Connection Test \"Inconclusive\"</b>:",
+      "translation": "<b>Verbindungstest „Nicht eindeutig“</b>:",
+      "context": "p"
+    },
+    {
+      "source": "The <em>in-process</em> WebRTC loopback failed but rendezvous worked. Most common cause: NAT hairpinning - some routers don't loopback their own public IP. Real WAN sessions take a different network path so they usually still work. Verify by hosting on one PC and joining from another.",
+      "translation": "Der WebRTC-Loopback <em>im selben Prozess</em> ist fehlgeschlagen, das Rendezvous hat aber funktioniert. Häufigste Ursache: NAT-Hairpinning - manche Router leiten ihre eigene öffentliche IP nicht an sich selbst zurück. Echte WAN-Sitzungen nehmen einen anderen Netzwerkweg und funktionieren daher meistens trotzdem. Prüfe es, indem du auf einem PC hostest und von einem anderen beitrittst.",
+      "context": "li"
+    }
+  ]
+}

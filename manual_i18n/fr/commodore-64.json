@@ -1,0 +1,351 @@
+{
+  "language": "fr",
+  "page": "commodore-64.html",
+  "segments": [
+    {
+      "source": "Commodore 64 / SID Support - Import &amp; Play SID Tunes | MidiEditor AI Manual",
+      "translation": "Commodore 64 / SID : prise en charge - Importer et lire des morceaux SID | Manuel de MidiEditor AI",
+      "context": "title"
+    },
+    {
+      "source": "Open Commodore 64 .sid tunes in MidiEditor AI and edit them as MIDI. Play them back two ways: the converted MIDI with authentic C64 SoundFont timbres, or the original SID file through the cycle-accurate libsidplayfp engine - transport-controlled, cursor-synced, with per-voice muting.",
+      "translation": "Ouvrez des morceaux .sid du Commodore 64 dans MidiEditor AI et éditez-les comme du MIDI. Écoutez-les de deux façons : le MIDI converti avec d'authentiques timbres SoundFont C64, ou le fichier SID d'origine via le moteur libsidplayfp précis au cycle près - avec commandes de transport, curseur synchronisé et coupure du son voix par voix.",
+      "context": "meta:description"
+    },
+    {
+      "source": "&nbsp;&nbsp;&middot; Commodore 64 / SID",
+      "translation": "&nbsp;&nbsp;&middot; Commodore 64 / SID",
+      "context": "div>a"
+    },
+    {
+      "source": "&larr; Supported Files",
+      "translation": "&larr; Fichiers pris en charge",
+      "context": "p>a"
+    },
+    {
+      "source": "&#x1F579;&#xFE0F; Commodore 64 / SID Support",
+      "translation": "&#x1F579;&#xFE0F; Commodore 64 / SID&nbsp;: prise en charge",
+      "context": "h1"
+    },
+    {
+      "source": "MidiEditor AI opens Commodore 64 <code>.sid</code> tunes like any other file: the three SID voices become editable MIDI tracks, and you can hear the result two ways - as the <em>converted MIDI</em> dressed in real C64 timbres, or as the <em>original SID</em> played through a cycle-accurate emulator. A single <strong>C64 toolbar button</strong> drives whichever of those you choose in Settings.",
+      "translation": "MidiEditor AI ouvre les morceaux <code>.sid</code> du Commodore 64 comme n'importe quel autre fichier&nbsp;: les trois voix du SID deviennent des pistes MIDI modifiables, et vous pouvez entendre le résultat de deux façons - sous forme de <em>MIDI converti</em> habillé de vrais timbres C64, ou sous forme de <em>SID d'origine</em> joué par un émulateur précis au cycle près. Un seul <strong>bouton C64 de la barre d'outils</strong> pilote celle que vous choisissez dans les paramètres.",
+      "context": "p"
+    },
+    {
+      "source": "Your browser does not support the video tag.",
+      "translation": "Votre navigateur ne prend pas en charge la balise vidéo.",
+      "context": "video"
+    },
+    {
+      "source": "C64 mode in action - <code>Commando.sid</code> played back in Emulation mode (click to play with sound).",
+      "translation": "Le mode C64 en action - <code>Commando.sid</code> lu en mode Émulation (cliquez pour lire avec le son).",
+      "context": "p"
+    },
+    {
+      "source": "Opening a SID tune",
+      "translation": "Ouvrir un morceau SID",
+      "context": "h2"
+    },
+    {
+      "source": "Use <b>File &rarr; Open</b> (or drag a file onto the window) and pick a <code>.sid</code> file. MidiEditor AI plays the tune internally, watches what the SID chip does frame by frame, and reconstructs it as a standard MIDI file you can edit:",
+      "translation": "Utilisez <b>Fichier &rarr; Ouvrir</b> (ou faites glisser un fichier sur la fenêtre) et choisissez un fichier <code>.sid</code>. MidiEditor AI joue le morceau en interne, observe ce que fait la puce SID image par image, et le reconstruit sous forme de fichier MIDI standard que vous pouvez éditer&nbsp;:",
+      "context": "p",
+      "hints": {
+        "File": [
+          "Fichier"
+        ],
+        "Open": [
+          "Ouvrir"
+        ]
+      }
+    },
+    {
+      "source": "One <b>track per SID voice</b> (the C64 has three), so each melodic line, bass, and lead lands on its own track and MIDI channel.",
+      "translation": "Une <b>piste par voix SID</b> (le C64 en a trois), si bien que chaque ligne mélodique, la basse et le lead se retrouvent chacun sur leur propre piste et leur propre canal MIDI.",
+      "context": "li"
+    },
+    {
+      "source": "A dedicated <b>SID Percussion</b> track for the noise-based drum hits a voice plays between notes.",
+      "translation": "Une piste <b>SID Percussion</b> dédiée pour les coups de batterie à base de bruit qu'une voix joue entre les notes.",
+      "context": "li"
+    },
+    {
+      "source": "Note pitches, lengths, velocities, and fast <b>arpeggios</b> are recovered from the chip's gate and envelope behaviour.",
+      "translation": "Les hauteurs, les durées et les vélocités des notes, ainsi que les <b>arpèges</b> rapides, sont retrouvés à partir du comportement de la gate et de l'enveloppe de la puce.",
+      "context": "li"
+    },
+    {
+      "source": "A SID tune imported into MidiEditor AI, showing three voice tracks plus a SID Percussion track in the piano roll.",
+      "translation": "Un morceau SID importé dans MidiEditor AI, avec trois pistes de voix et une piste SID Percussion dans le piano roll.",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "An imported SID tune: three voices plus a percussion track, ready to edit and play.",
+      "translation": "Un morceau SID importé&nbsp;: trois voix plus une piste de percussions, prêtes à être éditées et lues.",
+      "context": "p"
+    },
+    {
+      "source": "<strong>SID tunes loop forever - so how long is the import?</strong> A SID has no built-in end; it just keeps playing. MidiEditor AI looks for the point where the music starts repeating and trims the import to the intro plus one loop. When it can't find a clean loop it falls back to a fixed length (240&nbsp;seconds by default) - you can change that fallback under <a href=\"#settings\">Settings</a>, and long one-shot tunes will ask you to confirm a length on import.",
+      "translation": "<strong>Les morceaux SID tournent en boucle indéfiniment - alors quelle est la durée de l'import&nbsp;?</strong> Un SID n'a pas de fin intégrée&nbsp;; il continue simplement de jouer. MidiEditor AI cherche le point où la musique recommence à se répéter et coupe l'import à l'intro plus une boucle. Quand il ne trouve pas de boucle nette, il se rabat sur une durée fixe (240&nbsp;secondes par défaut) - vous pouvez modifier ce repli dans les <a href=\"#settings\">Paramètres</a>, et les longs morceaux sans boucle vous demanderont de confirmer une durée à l'import.",
+      "context": "div"
+    },
+    {
+      "source": "Hearing it - the C64 button",
+      "translation": "L'écouter - le bouton C64",
+      "context": "h2"
+    },
+    {
+      "source": "Imported SID tracks use General-MIDI instruments by default, which won't sound like a C64. The <strong>C64 toolbar button</strong> switches on the authentic C64 sound. It has <em>two</em> jobs depending on the engine you pick (see <a href=\"#engine-switch\">Choosing the engine</a>) - but it's always the same one button, and it lights up (the Commodore logo glows) when it's active.",
+      "translation": "Les pistes SID importées utilisent par défaut des instruments General MIDI, qui ne sonnent pas comme un C64. Le <strong>bouton C64 de la barre d'outils</strong> active le son C64 authentique. Il a <em>deux</em> fonctions selon le moteur choisi (voir <a href=\"#engine-switch\">Choisir le moteur</a>) - mais c'est toujours le même bouton, et il s'allume (le logo Commodore brille) quand il est actif.",
+      "context": "p"
+    },
+    {
+      "source": "The C64 toolbar button toggling between inactive and active: a Commodore logo that lights up on a glowing chip when on.",
+      "translation": "Le bouton C64 de la barre d'outils qui bascule entre inactif et actif&nbsp;: un logo Commodore qui s'allume sur une puce lumineuse lorsqu'il est activé.",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "The C64 button toggling off &harr; active (the logo lights up when on).",
+      "translation": "Le bouton C64 qui bascule entre désactivé &harr; actif (le logo s'allume quand il est activé).",
+      "context": "p"
+    },
+    {
+      "source": "SoundFont mode - the converted MIDI, C64 timbres",
+      "translation": "Mode SoundFont - le MIDI converti, avec des timbres C64",
+      "context": "h3"
+    },
+    {
+      "source": "In <b>SoundFont</b> mode the C64 button plays the <em>converted MIDI</em> through a <a href=\"soundfont.html\">Commodore 64 SoundFont</a>, remapping the imported instruments onto the SID's classic waveform voices - pulse, sawtooth, triangle, and noise. The result is the familiar C64 character, while you keep a normal, editable MIDI file.",
+      "translation": "En mode <b>SoundFont</b>, le bouton C64 joue le <em>MIDI converti</em> à travers une <a href=\"soundfont.html\">SoundFont Commodore 64</a>, en réaffectant les instruments importés aux voix de formes d'onde classiques du SID - pulse, dent de scie, triangle et bruit. Vous obtenez le caractère C64 familier tout en gardant un fichier MIDI normal et modifiable.",
+      "context": "p"
+    },
+    {
+      "source": "<strong>The C64 SoundFont downloads itself on first use</strong> The first time you turn on SoundFont mode without a Commodore&nbsp;64 <code>.sf2</code> installed, MidiEditor AI offers to <strong>download it automatically</strong> (exactly like FFXIV SoundFont Mode) - just confirm the prompt. It also switches the MIDI output to the built-in FluidSynth so the C64 timbres play. You can still install one manually via the <a href=\"soundfont.html\">SoundFont manager</a> or by dropping a <code>.sf2</code> into the app's <code>soundfonts</code> folder. Turning the mode off restores your previous (General MIDI) selection automatically.",
+      "translation": "<strong>La SoundFont C64 se télécharge toute seule à la première utilisation</strong> La première fois que vous activez le mode SoundFont sans <code>.sf2</code> Commodore&nbsp;64 installé, MidiEditor AI propose de le <strong>télécharger automatiquement</strong> (exactement comme pour le Mode SoundFont FFXIV) - il suffit de confirmer la demande. Il bascule aussi la sortie MIDI sur FluidSynth intégré pour que les timbres C64 soient joués. Vous pouvez toujours en installer une manuellement avec le <a href=\"soundfont.html\">gestionnaire de SoundFonts</a> ou en déposant un <code>.sf2</code> dans le dossier <code>soundfonts</code> de l'application. Désactiver le mode rétablit automatiquement votre sélection précédente (General MIDI).",
+      "context": "div"
+    },
+    {
+      "source": "SoundFont credit: <b>Commodore 64</b> SoundFont by <b>jubbyo</b>, from <a href=\"https://musical-artifacts.com/artifacts/8014\" target=\"_blank\" rel=\"noopener noreferrer\">musical-artifacts.com/artifacts/8014</a> (CC BY-NC). Used for non-commercial playback; not bundled with the app - it is downloaded on demand.",
+      "translation": "Crédit de la SoundFont&nbsp;: SoundFont <b>Commodore 64</b> par <b>jubbyo</b>, provenant de <a href=\"https://musical-artifacts.com/artifacts/8014\" target=\"_blank\" rel=\"noopener noreferrer\">musical-artifacts.com/artifacts/8014</a> (CC BY-NC). Utilisée pour une lecture non commerciale&nbsp;; elle n'est pas fournie avec l'application - elle est téléchargée à la demande.",
+      "context": "p"
+    },
+    {
+      "source": "Emulation mode - the original SID, authentic",
+      "translation": "Mode Émulation - le SID d'origine, authentique",
+      "context": "h3"
+    },
+    {
+      "source": "In <b>Emulation</b> mode the C64 button plays the <em>original <code>.sid</code> file</em> through the cycle-accurate <b>libsidplayfp</b> engine - the same engine dedicated SID players use - for true-to-hardware chip audio. Here the button <strong>arms</strong> the mode (it glows when armed); the actual playback is driven by the normal transport, so it behaves like real playback:",
+      "translation": "En mode <b>Émulation</b>, le bouton C64 joue le <em>fichier <code>.sid</code> d'origine</em> à travers le moteur <b>libsidplayfp</b>, précis au cycle près - le même que celui des lecteurs SID dédiés - pour un son de puce fidèle au matériel. Ici, le bouton <strong>arme</strong> le mode (il brille quand il est armé)&nbsp;; la lecture proprement dite est pilotée par le transport habituel, et se comporte donc comme une vraie lecture&nbsp;:",
+      "context": "p",
+      "hints": {
+        "Emulation": [
+          "Émulation"
+        ]
+      }
+    },
+    {
+      "source": "<b>Play</b> starts the original tune from the cursor position.",
+      "translation": "<b>Lecture</b> démarre le morceau d'origine à partir de la position du curseur.",
+      "context": "li",
+      "hints": {
+        "Play": [
+          "Lecture"
+        ]
+      }
+    },
+    {
+      "source": "<b>Stop</b> and <b>Pause</b> work as usual (Pause parks the cursor where you stopped).",
+      "translation": "<b>Stop</b> et <b>Pause</b> fonctionnent comme d'habitude (Pause laisse le curseur là où vous vous êtes arrêté).",
+      "context": "li",
+      "hints": {
+        "Stop": [
+          "Stop"
+        ],
+        "Pause": [
+          "Pause"
+        ]
+      }
+    },
+    {
+      "source": "<b>Seek</b> by clicking to move the cursor, then Play from there.",
+      "translation": "<b>Déplacez-vous</b> en cliquant pour placer le curseur, puis lancez la lecture à partir de là.",
+      "context": "li"
+    },
+    {
+      "source": "The <b>piano-roll cursor follows the audio</b> in real-time sync.",
+      "translation": "Le <b>curseur du piano roll suit l'audio</b> en synchronisation en temps réel.",
+      "context": "li"
+    },
+    {
+      "source": "Playback <b>stops at the end of the note roll</b> instead of looping forever.",
+      "translation": "La lecture <b>s'arrête à la fin du rouleau de notes</b> au lieu de boucler indéfiniment.",
+      "context": "li"
+    },
+    {
+      "source": "Because Emulation mode plays the real SID while you still see (and can edit) the converted MIDI, it's perfect for A/B-ing your edits against the original.",
+      "translation": "Comme le mode Émulation joue le vrai SID tandis que vous voyez (et pouvez modifier) le MIDI converti, il est idéal pour comparer en A/B vos modifications avec l'original.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F4BE; <b>Export it too:</b> with Emulation active you can render the authentic SID straight to audio - <a href=\"export-audio.html#sid\">Export Audio</a> writes the real libsidplayfp sound (WAV / FLAC / OGG / MP3, whole tune, no SoundFont needed) instead of the converted MIDI.",
+      "translation": "&#x1F4BE; <b>Exportez-le aussi&nbsp;:</b> avec l'émulation active, vous pouvez rendre le SID authentique directement en audio - <a href=\"export-audio.html#sid\">Exporter l'audio</a> écrit le vrai son libsidplayfp (WAV / FLAC / OGG / MP3, morceau entier, sans SoundFont) au lieu du MIDI converti.",
+      "context": "p"
+    },
+    {
+      "source": "Choosing the engine",
+      "translation": "Choisir le moteur",
+      "context": "h2"
+    },
+    {
+      "source": "The very first time you turn C64 mode on, MidiEditor AI asks once how you want C64 tunes to play - <strong>C64 SoundFont</strong> or <strong>Emulation</strong> - and remembers your choice. The C64 SoundFont (~11&nbsp;MB) is fetched in the background so either engine works instantly later, even if you change your mind.",
+      "translation": "La toute première fois que vous activez le mode C64, MidiEditor AI vous demande une fois comment vous voulez lire les morceaux C64 - <strong>SoundFont C64</strong> ou <strong>Émulation</strong> - et mémorise votre choix. La SoundFont C64 (~11&nbsp;MB) est récupérée en arrière-plan pour que l'un ou l'autre moteur fonctionne instantanément par la suite, même si vous changez d'avis.",
+      "context": "p"
+    },
+    {
+      "source": "To switch engines afterwards you don't need to open Settings: a retro <strong><code>SF2 &harr; EMU</code> toggle</strong> appears in the toolbar next to the C64 button <em>whenever C64 mode is active</em>. The lit side is the current engine; click to flip. (The C64 button still does the activating - the toggle only chooses which engine it uses.)",
+      "translation": "Pour changer de moteur ensuite, inutile d'ouvrir les paramètres&nbsp;: une <strong>bascule rétro <code>SF2 &harr; EMU</code></strong> apparaît dans la barre d'outils à côté du bouton C64 <em>chaque fois que le mode C64 est actif</em>. Le côté allumé est le moteur actuel&nbsp;; cliquez pour basculer. (C'est toujours le bouton C64 qui active - la bascule ne fait que choisir le moteur utilisé.)",
+      "context": "p"
+    },
+    {
+      "source": "The retro SF2 to EMU toolbar toggle, with the active engine side glowing.",
+      "translation": "La bascule rétro SF2 vers EMU de la barre d'outils, avec le côté du moteur actif qui brille.",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "The <code>SF2 &harr; EMU</code> engine toggle (shown only while C64 mode is active).",
+      "translation": "La bascule de moteur <code>SF2 &harr; EMU</code> (affichée uniquement quand le mode C64 est actif).",
+      "context": "p"
+    },
+    {
+      "source": "You can also set the engine in <b>Settings &rarr; MIDI I/O &rarr; Commodore 64 / SID</b> - the toggle, the first-use prompt and the Settings radio all stay in sync.",
+      "translation": "Vous pouvez aussi définir le moteur dans <b>Paramètres &rarr; Entrées/sorties MIDI &rarr; Commodore 64 / SID</b> - la bascule, la question de première utilisation et le bouton radio des paramètres restent tous synchronisés.",
+      "context": "p",
+      "hints": {
+        "Settings": [
+          "Paramètres"
+        ],
+        "Commodore 64 / SID": [
+          "Commodore 64 / SID"
+        ]
+      }
+    },
+    {
+      "source": "<strong>&#x1F4A1; No <code>.sid</code> loaded? Emulation is locked.</strong> Emulation plays the <em>original</em> <code>.sid</code> bytes, so it only works while a <code>.sid</code> is the open file. With any other file - a plain MIDI, or a SID you imported and then saved as <code>.mid</code> - the <code>SF2 &harr; EMU</code> toggle's <b>EMU</b> side is greyed out and locked to <b>SF2</b>, and the Settings radio disables <b>Emulation</b>. <b>SoundFont mode still works on any MIDI</b>, so you can give an ordinary song C64 timbres (a fun chiptune effect) even though there's nothing to emulate. Open a <code>.sid</code> and Emulation unlocks again; your engine preference is remembered the whole time.",
+      "translation": "<strong>&#x1F4A1; Aucun <code>.sid</code> chargé&nbsp;? L'émulation est verrouillée.</strong> L'émulation joue les octets <em>d'origine</em> du <code>.sid</code>, elle ne fonctionne donc que lorsqu'un <code>.sid</code> est le fichier ouvert. Avec n'importe quel autre fichier - un MIDI ordinaire, ou un SID que vous avez importé puis enregistré en <code>.mid</code> - le côté <b>EMU</b> de la bascule <code>SF2 &harr; EMU</code> est grisé et verrouillé sur <b>SF2</b>, et le bouton radio des paramètres désactive <b>Émulation</b>. <b>Le mode SoundFont fonctionne toujours avec n'importe quel MIDI</b>, vous pouvez donc donner des timbres C64 à un morceau ordinaire (un amusant effet chiptune) même s'il n'y a rien à émuler. Ouvrez un <code>.sid</code> et l'émulation se déverrouille de nouveau&nbsp;; votre préférence de moteur est mémorisée en permanence.",
+      "context": "div",
+      "hints": {
+        "SF2": [
+          "SF2"
+        ],
+        "Emulation": [
+          "Émulation"
+        ]
+      }
+    },
+    {
+      "source": "Muting voices while it plays",
+      "translation": "Couper des voix pendant la lecture",
+      "context": "h2"
+    },
+    {
+      "source": "In Emulation mode, <strong>muting follows your edits live</strong>. Mute a <b>channel</b> or a <b>track</b> (the speaker toggle) and the matching SID voice goes silent immediately - handy for soloing the bass line or dropping the lead while the tune plays. Hiding a track is purely visual and does <em>not</em> mute it, exactly like everywhere else in the editor.",
+      "translation": "En mode Émulation, <strong>la coupure du son suit vos modifications en direct</strong>. Coupez le son d'un <b>canal</b> ou d'une <b>piste</b> (la bascule en forme de haut-parleur) et la voix SID correspondante devient immédiatement silencieuse - pratique pour isoler la ligne de basse ou retirer le lead pendant que le morceau joue. Masquer une piste est purement visuel et ne la coupe <em>pas</em>, exactement comme partout ailleurs dans l'éditeur.",
+      "context": "p"
+    },
+    {
+      "source": "Choosing the engine - Settings",
+      "translation": "Choisir le moteur - Paramètres",
+      "context": "h2"
+    },
+    {
+      "source": "Open <b>Settings &rarr; MIDI I/O</b> and find the <b>Commodore 64 / SID</b> section:",
+      "translation": "Ouvrez <b>Paramètres &rarr; Entrées/sorties MIDI</b> et trouvez la section <b>Commodore 64 / SID</b>&nbsp;:",
+      "context": "p",
+      "hints": {
+        "Settings": [
+          "Paramètres"
+        ],
+        "Commodore 64 / SID": [
+          "Commodore 64 / SID"
+        ]
+      }
+    },
+    {
+      "source": "C64 sound",
+      "translation": "Son C64",
+      "context": "td"
+    },
+    {
+      "source": "Pick what the C64 toolbar button activates: <b>SoundFont</b> (converted MIDI with C64 timbres) or <b>Emulation</b> (the original <code>.sid</code> via libsidplayfp).",
+      "translation": "Choisissez ce que le bouton C64 de la barre d'outils active&nbsp;: <b>SoundFont</b> (MIDI converti avec des timbres C64) ou <b>Émulation</b> (le <code>.sid</code> d'origine via libsidplayfp).",
+      "context": "td",
+      "hints": {
+        "Emulation": [
+          "Émulation"
+        ]
+      }
+    },
+    {
+      "source": "Default SID import length",
+      "translation": "Durée d'import SID par défaut",
+      "context": "td"
+    },
+    {
+      "source": "The fallback capture length (5-600&nbsp;s) used when a tune's loop point can't be detected automatically.",
+      "translation": "La durée de capture de repli (5-600&nbsp;s) utilisée quand le point de boucle d'un morceau ne peut pas être détecté automatiquement.",
+      "context": "td"
+    },
+    {
+      "source": "The Commodore 64 / SID settings block in Settings, MIDI I/O: a SoundFont vs Emulation radio and a default import length spinbox.",
+      "translation": "Le bloc de paramètres Commodore 64 / SID dans Paramètres, Entrées/sorties MIDI&nbsp;: un bouton radio SoundFont ou Émulation et un champ numérique de durée d'import par défaut.",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "The Commodore 64 / SID settings block.",
+      "translation": "Le bloc de paramètres Commodore 64 / SID.",
+      "context": "p"
+    },
+    {
+      "source": "<strong>Switching engines takes effect right away</strong> If C64 sound is already on and you switch the engine, the active state moves to the newly chosen engine immediately - you don't have to toggle the C64 button off and on again.",
+      "translation": "<strong>Le changement de moteur prend effet immédiatement</strong> Si le son C64 est déjà activé et que vous changez de moteur, l'état actif passe tout de suite au moteur nouvellement choisi - inutile de désactiver puis de réactiver le bouton C64.",
+      "context": "div"
+    },
+    {
+      "source": "A note on PSID vs. RSID tunes",
+      "translation": "À propos des morceaux PSID et RSID",
+      "context": "h2"
+    },
+    {
+      "source": "The SID format comes in two flavours. <b>PSID</b> tunes are played by a fast built-in emulator. <b>RSID</b> tunes install their own player and need full C64 hardware emulation, so they're imported through the libsidplayfp engine for accuracy - you don't have to do anything differently, it's automatic (RSID imports just take a moment longer and show a progress bar). The whole feature runs without any C64 ROM files. A handful of unusual tunes may not import cleanly; when that happens the app tells you rather than producing noise.",
+      "translation": "Le format SID existe en deux variantes. Les morceaux <b>PSID</b> sont joués par un émulateur intégré rapide. Les morceaux <b>RSID</b> installent leur propre lecteur et exigent une émulation complète du matériel C64, ils sont donc importés via le moteur libsidplayfp pour plus de précision - vous n'avez rien à faire de différent, c'est automatique (les imports RSID prennent simplement un peu plus de temps et affichent une barre de progression). Toute la fonction tourne sans aucun fichier ROM du C64. Quelques morceaux inhabituels peuvent ne pas s'importer proprement&nbsp;; dans ce cas, l'application vous le dit au lieu de produire du bruit.",
+      "context": "p"
+    },
+    {
+      "source": "<a href=\"supported-files.html\">Supported Files</a> - every input format MidiEditor AI can open.",
+      "translation": "<a href=\"supported-files.html\">Fichiers pris en charge</a> - tous les formats d'entrée que MidiEditor AI peut ouvrir.",
+      "context": "li"
+    },
+    {
+      "source": "<a href=\"soundfont.html\">SoundFonts &amp; FluidSynth</a> - loading the C64 SoundFont that SoundFont mode plays through.",
+      "translation": "<a href=\"soundfont.html\">SoundFonts et FluidSynth</a> - chargement de la SoundFont C64 à travers laquelle joue le mode SoundFont.",
+      "context": "li"
+    },
+    {
+      "source": "<a href=\"playback.html\">Playback</a> - the transport controls that drive Emulation-mode playback.",
+      "translation": "<a href=\"playback.html\">Lecture</a> - les commandes de transport qui pilotent la lecture en mode Émulation.",
+      "context": "li"
+    },
+    {
+      "source": "<a href=\"export-audio.html#sid\">Audio Export</a> - render the authentic SID (or the converted MIDI) to WAV / FLAC / OGG / MP3.",
+      "translation": "<a href=\"export-audio.html#sid\">Export audio</a> - rendre le SID authentique (ou le MIDI converti) en WAV / FLAC / OGG / MP3.",
+      "context": "li"
+    },
+    {
+      "source": "<a href=\"editing-midi-files.html\">Editing MIDI Files</a> - muting, soloing, and editing the imported voice tracks.",
+      "translation": "<a href=\"editing-midi-files.html\">Modifier des fichiers MIDI</a> - couper le son, mettre en solo et modifier les pistes de voix importées.",
+      "context": "li"
+    }
+  ]
+}

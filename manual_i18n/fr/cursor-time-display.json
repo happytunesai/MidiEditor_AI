@@ -1,0 +1,275 @@
+{
+  "language": "fr",
+  "page": "cursor-time-display.html",
+  "segments": [
+    {
+      "source": "Cursor Time Display - Retro Seven-Segment Clock | MidiEditor AI Manual",
+      "translation": "Affichage du temps du curseur - horloge rétro à sept segments | Manuel de MidiEditor AI",
+      "context": "title"
+    },
+    {
+      "source": "A retro seven-segment toolbar clock for MidiEditor AI: shows the edit-cursor time, total length, remaining time, BPM, or bar.beat. Left-click cycles the readout, right-click cycles the colour theme.",
+      "translation": "Une horloge rétro à sept segments dans la barre d'outils de MidiEditor AI : elle affiche le temps du curseur d'édition, la durée totale, le temps restant, le BPM ou mesure.temps. Un clic gauche change l'affichage, un clic droit change la palette de couleurs.",
+      "context": "meta:description"
+    },
+    {
+      "source": "&nbsp;&nbsp;&middot; Cursor Time Display",
+      "translation": "&nbsp;&nbsp;&middot; Affichage du temps du curseur",
+      "context": "div>a"
+    },
+    {
+      "source": "&larr; Playback",
+      "translation": "&larr; Lecture",
+      "context": "p>a"
+    },
+    {
+      "source": "&#x1F552; Cursor Time Display",
+      "translation": "&#x1F552; Affichage du temps du curseur",
+      "context": "h1"
+    },
+    {
+      "source": "The Cursor Time Display is a small retro seven-segment clock you can place on the toolbar. While you edit it shows <em>where the cursor sits in the song</em> as a wall-clock time; during playback it runs like a media player's time readout. A <strong>left-click</strong> cycles what it shows, a <strong>right-click</strong> recolours it.",
+      "translation": "L'affichage du temps du curseur est une petite horloge rétro à sept segments que vous pouvez placer dans la barre d'outils. Pendant l'édition, elle montre <em>où se trouve le curseur dans le morceau</em> sous forme d'heure d'horloge&nbsp;; pendant la lecture, elle fonctionne comme l'affichage du temps d'un lecteur multimédia. Un <strong>clic gauche</strong> change ce qu'elle affiche, un <strong>clic droit</strong> change sa couleur.",
+      "context": "p"
+    },
+    {
+      "source": "The retro seven-segment cursor-time clock sitting on the MidiEditor AI toolbar.",
+      "translation": "L'horloge rétro à sept segments du temps du curseur dans la barre d'outils de MidiEditor AI.",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "The clock on the toolbar.",
+      "translation": "L'horloge dans la barre d'outils.",
+      "context": "p"
+    },
+    {
+      "source": "The clock is a toolbar widget, managed exactly like the <a href=\"editor-and-components.html\">MIDI Visualizer</a>: it ships <strong>enabled by default</strong>, and you add, remove, or reposition it from <b>Settings &rarr; Customize Toolbar</b>. Look for <b>Cursor Time</b> in the action list (View category) and drag it wherever you like, on either toolbar row.",
+      "translation": "L'horloge est un widget de la barre d'outils, géré exactement comme le <a href=\"editor-and-components.html\">visualiseur MIDI</a>&nbsp;: elle est <strong>activée par défaut</strong>, et vous l'ajoutez, la retirez ou la repositionnez dans <b>Paramètres &rarr; Personnaliser la barre d'outils</b>. Cherchez <b>Temps du curseur</b> dans la liste des actions (catégorie Affichage) et faites-le glisser où vous voulez, sur l'une ou l'autre rangée de la barre d'outils.",
+      "context": "p",
+      "hints": {
+        "Settings": [
+          "Paramètres"
+        ],
+        "Customize Toolbar": [
+          "Personnaliser la barre d'outils"
+        ],
+        "Cursor Time": [
+          "Temps du curseur"
+        ]
+      }
+    },
+    {
+      "source": "Settings, Customize Toolbar tab, with the Cursor Time entry in the toolbar action list.",
+      "translation": "Paramètres, onglet Personnaliser la barre d'outils, avec l'entrée Temps du curseur dans la liste des actions de la barre d'outils.",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Adding or moving the clock via Settings &rarr; Customize Toolbar.",
+      "translation": "Ajouter ou déplacer l'horloge via Paramètres &rarr; Personnaliser la barre d'outils.",
+      "context": "p"
+    },
+    {
+      "source": "Readouts - left-click to cycle",
+      "translation": "Affichages - clic gauche pour passer de l'un à l'autre",
+      "context": "h2"
+    },
+    {
+      "source": "A single left-click steps through five readouts and wraps around, like a digital wristwatch's mode button. A small tag (<code translate=\"yes\">POS</code>, <code translate=\"yes\">LEN</code>, &hellip;) sits beside the digits so the current mode is always clear.",
+      "translation": "Un simple clic gauche parcourt cinq affichages, puis revient au premier, comme le bouton de mode d'une montre numérique. Une petite étiquette (<code translate=\"yes\">POS</code>, <code translate=\"yes\">LONG</code>, &hellip;) se trouve à côté des chiffres pour que le mode actuel soit toujours clair.",
+      "context": "p",
+      "hints": {
+        "POS": [
+          "POS"
+        ],
+        "LEN": [
+          "LONG"
+        ]
+      }
+    },
+    {
+      "source": "Tag",
+      "translation": "Étiquette",
+      "context": "th"
+    },
+    {
+      "source": "Shows",
+      "translation": "Affiche",
+      "context": "th"
+    },
+    {
+      "source": "Example",
+      "translation": "Exemple",
+      "context": "th"
+    },
+    {
+      "source": "POS",
+      "translation": "POS",
+      "context": "td>code",
+      "hints": {
+        "POS": [
+          "POS"
+        ]
+      }
+    },
+    {
+      "source": "Cursor position while idle; the live player time during playback",
+      "translation": "Position du curseur à l'arrêt&nbsp;; temps réel du lecteur pendant la lecture",
+      "context": "td"
+    },
+    {
+      "source": "LEN",
+      "translation": "LONG",
+      "context": "td>code",
+      "hints": {
+        "LEN": [
+          "LONG"
+        ]
+      }
+    },
+    {
+      "source": "Total length of the song",
+      "translation": "Durée totale du morceau",
+      "context": "td"
+    },
+    {
+      "source": "REM",
+      "translation": "REST",
+      "context": "td>code",
+      "hints": {
+        "REM": [
+          "REST"
+        ]
+      }
+    },
+    {
+      "source": "Remaining time - counts down during playback",
+      "translation": "Temps restant - décompte pendant la lecture",
+      "context": "td"
+    },
+    {
+      "source": "BPM",
+      "translation": "BPM",
+      "context": "td>code",
+      "hints": {
+        "BPM": [
+          "BPM"
+        ]
+      }
+    },
+    {
+      "source": "Tempo in effect at the current position (live across tempo changes)",
+      "translation": "Tempo en vigueur à la position actuelle (suit en direct les changements de tempo)",
+      "context": "td"
+    },
+    {
+      "source": "BAR",
+      "translation": "MES",
+      "context": "td>code",
+      "hints": {
+        "BAR": [
+          "MES"
+        ]
+      }
+    },
+    {
+      "source": "Musical position: bar.beat plus the time signature",
+      "translation": "Position musicale&nbsp;: mesure.temps plus la signature rythmique",
+      "context": "td"
+    },
+    {
+      "source": "Times are shown adaptively: <code>MM:SS</code> for anything under an hour, widening to <code>H:MM:SS</code> only when a song crosses the 60-minute mark. During playback the colon blinks once a second for that media-player feel.",
+      "translation": "Les temps s'affichent de façon adaptative&nbsp;: <code>MM:SS</code> en dessous d'une heure, puis <code>H:MM:SS</code> seulement quand un morceau dépasse 60 minutes. Pendant la lecture, les deux-points clignotent une fois par seconde, comme sur un lecteur multimédia.",
+      "context": "p"
+    },
+    {
+      "source": "Animation of the cursor-time clock cycling through its readouts (POS, LEN, REM, BPM, BAR) and its colour themes.",
+      "translation": "Animation de l'horloge du temps du curseur parcourant ses affichages (POS, LEN, REM, BPM, BAR) et ses palettes de couleurs.",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Left-click cycles the readout, right-click cycles the colour theme.",
+      "translation": "Un clic gauche change l'affichage, un clic droit change la palette de couleurs.",
+      "context": "p"
+    },
+    {
+      "source": "Colour themes - right-click to cycle",
+      "translation": "Palettes de couleurs - clic droit pour passer de l'une à l'autre",
+      "context": "h2"
+    },
+    {
+      "source": "A <strong>right-click</strong> on the clock steps through six LED colour palettes, named to echo the app's built-in themes:",
+      "translation": "Un <strong>clic droit</strong> sur l'horloge parcourt six palettes de couleurs LED, dont les noms rappellent les thèmes intégrés de l'application&nbsp;:",
+      "context": "p"
+    },
+    {
+      "source": "<b>Blue</b> - default",
+      "translation": "<b>Bleu</b> - par défaut",
+      "context": "li"
+    },
+    {
+      "source": "<b>Amber</b> - classic clock-radio LED",
+      "translation": "<b>Ambre</b> - la LED classique des radios-réveils",
+      "context": "li"
+    },
+    {
+      "source": "<b>Green</b> - classic calculator LCD",
+      "translation": "<b>Vert</b> - l'écran LCD classique des calculatrices",
+      "context": "li"
+    },
+    {
+      "source": "<b>Sakura</b> - pink, to match the Cherry Blossom theme",
+      "translation": "<b>Sakura</b> - rose, pour aller avec le thème Cherry Blossom",
+      "context": "li",
+      "hints": {
+        "Sakura": [
+          "Sakura"
+        ]
+      }
+    },
+    {
+      "source": "<b>Mono</b> - high-contrast white on black",
+      "translation": "<b>Mono</b> - blanc sur noir à fort contraste",
+      "context": "li"
+    },
+    {
+      "source": "Red",
+      "translation": "Rouge",
+      "context": "li>b"
+    },
+    {
+      "source": "The <a href=\"#readouts\">animation above</a> cycles through every colour theme as well as the readouts.",
+      "translation": "L'<a href=\"#readouts\">animation ci-dessus</a> parcourt toutes les palettes de couleurs ainsi que les affichages.",
+      "context": "p"
+    },
+    {
+      "source": "<strong>Your choices are remembered</strong> Both the readout mode and the colour theme persist across restarts. Pick a mode and a colour once and they come back exactly the same the next time you launch the app.",
+      "translation": "<strong>Vos choix sont mémorisés</strong> Le mode d'affichage et la palette de couleurs sont conservés d'un redémarrage à l'autre. Choisissez un mode et une couleur une fois, et vous les retrouvez à l'identique au prochain lancement de l'application.",
+      "context": "div"
+    },
+    {
+      "source": "<a href=\"playback.html\">Playback</a> - the transport controls the clock follows during playback.",
+      "translation": "<a href=\"playback.html\">Lecture</a> - les commandes de transport que l'horloge suit pendant la lecture.",
+      "context": "li"
+    },
+    {
+      "source": "<a href=\"tempo-conversion.html\">Tempo Conversion</a> - changing the tempo changes what the <code translate=\"yes\">BPM</code> and time readouts show.",
+      "translation": "<a href=\"tempo-conversion.html\">Conversion du tempo</a> - changer le tempo change ce qu'affichent le <code translate=\"yes\">BPM</code> et les temps.",
+      "context": "li",
+      "hints": {
+        "BPM": [
+          "BPM"
+        ]
+      }
+    },
+    {
+      "source": "<a href=\"themes.html\">Themes &amp; Appearance</a> - the app-wide themes the clock's colour palettes echo.",
+      "translation": "<a href=\"themes.html\">Thèmes et apparence</a> - les thèmes de toute l'application dont les palettes de l'horloge reprennent les noms.",
+      "context": "li"
+    },
+    {
+      "source": "<a href=\"editor-and-components.html\">Editor &amp; Components</a> - the toolbar and the other toolbar widgets (MIDI Visualizer, Voice Gauge).",
+      "translation": "<a href=\"editor-and-components.html\">Éditeur et composants</a> - la barre d'outils et les autres widgets de la barre d'outils (visualiseur MIDI, indicateur de voix).",
+      "context": "li"
+    }
+  ]
+}

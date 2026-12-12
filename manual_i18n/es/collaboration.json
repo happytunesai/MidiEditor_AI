@@ -1,0 +1,593 @@
+{
+  "language": "es",
+  "page": "collaboration.html",
+  "segments": [
+    {
+      "source": "Collaboration - PRs, Discord & Live Sessions | MidiEditor AI Manual",
+      "translation": "Colaboración - PR, Discord y sesiones en vivo | Manual de MidiEditor AI",
+      "context": "title"
+    },
+    {
+      "source": "MidiEditor AI's collaboration toolkit: async PRs with smart-paste tokens, Discord webhooks, real-time LAN co-editing, and WAN sessions over WebRTC + Cloudflare rendezvous.",
+      "translation": "Las herramientas de colaboración de MidiEditor AI: PR asíncronos con tokens de pegado inteligente, webhooks de Discord, coedición en tiempo real por LAN y sesiones WAN con WebRTC y rendezvous de Cloudflare.",
+      "context": "meta:description"
+    },
+    {
+      "source": "&#x1F91D; Collaboration",
+      "translation": "&#x1F91D; Colaboración",
+      "context": "h1"
+    },
+    {
+      "source": "MidiEditor AI ships <b>four collaboration modes</b>, all server-less, all opt-in: share a snapshot via a smart-paste token, post your work to a Discord channel, co-edit live on the local network, or co-edit live across the internet over WebRTC. Pick a mode based on whether you need realtime, who your audience is, and how chatty you want the editor to be on the wire.",
+      "translation": "MidiEditor AI incluye <b>cuatro modos de colaboración</b>, todos sin servidor propio y todos opcionales: comparte una instantánea mediante un token de pegado inteligente, publica tu trabajo en un canal de Discord, coedita en directo en la red local o coedita en directo a través de internet con WebRTC. Elige el modo según si necesitas tiempo real, quién es tu público y cuánto tráfico quieres que genere el editor en la red.",
+      "context": "p"
+    },
+    {
+      "source": "MidiEditor AI Collab menu open, showing all four mode entry points: Create PR, Start LAN, Start WAN, plus settings",
+      "translation": "Menú Colaboración de MidiEditor AI abierto, con los cuatro puntos de entrada de los modos: Crear PR, Iniciar LAN, Iniciar WAN y la configuración",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "The Collab menu - one entry per mode, plus settings access.",
+      "translation": "El menú Colaboración: una entrada por modo, más el acceso a la configuración.",
+      "context": "div"
+    },
+    {
+      "source": "First time here?",
+      "translation": "¿Primera vez aquí?",
+      "context": "h3"
+    },
+    {
+      "source": "If you just want to try it: open a MIDI file, hit <b>Edit &rarr; Settings &rarr; Collaboration</b>, set a display name, then <b>Collab &rarr; Start LAN Live Session&hellip;</b>. The other person clicks <b>Join LAN Live Session&hellip;</b> and types the 4-character code. That's the entire setup.",
+      "translation": "Si solo quieres probarlo: abre un archivo MIDI, ve a <b>Editar &rarr; Configuración &rarr; Colaboración</b>, escribe un nombre visible y luego elige <b>Colaboración &rarr; Iniciar sesión en vivo por LAN&hellip;</b>. La otra persona hace clic en <b>Unirse a la sesión en vivo por LAN&hellip;</b> e introduce el código de 4 caracteres. Esa es toda la configuración.",
+      "context": "p",
+      "hints": {
+        "Edit": [
+          "Editar"
+        ],
+        "Settings": [
+          "Configuración"
+        ],
+        "Collaboration": [
+          "Colaboración"
+        ],
+        "Start LAN Live Session": [
+          "Iniciar sesión en vivo por LAN"
+        ],
+        "Join LAN Live Session": [
+          "Unirse a la sesión en vivo por LAN"
+        ]
+      }
+    },
+    {
+      "source": "Pick your mode",
+      "translation": "Elige tu modo",
+      "context": "h2"
+    },
+    {
+      "source": "Snapshot &amp; review",
+      "translation": "Instantánea y revisión",
+      "context": "div"
+    },
+    {
+      "source": "Bundle your changes into a single token, send it through any channel (chat, email, file drop), recipient pastes <code>Ctrl+V</code> into the editor and reviews each hunk before merging.",
+      "translation": "Reúne tus cambios en un único token, envíalo por cualquier canal (chat, correo, un archivo compartido); quien lo recibe pega con <code>Ctrl+V</code> en el editor y revisa cada hunk antes de combinarlo.",
+      "context": "p"
+    },
+    {
+      "source": "<strong>Best for:</strong> async work, AI-agent output, large changes, when you want the receiver to cherry-pick.",
+      "translation": "<strong>Ideal para:</strong> trabajo asíncrono, resultados de agentes de IA, cambios grandes y cuando quien recibe quiere elegir qué aplicar.",
+      "context": "div"
+    },
+    {
+      "source": "Read more &rarr;",
+      "translation": "Leer más &rarr;",
+      "context": "div>a"
+    },
+    {
+      "source": "Discord",
+      "translation": "Discord",
+      "context": "h3, th, td"
+    },
+    {
+      "source": "Webhook broadcast",
+      "translation": "Difusión por webhook",
+      "context": "div"
+    },
+    {
+      "source": "In the Create-PR dialog, click <em>Post to Discord</em> to send a smart-paste token plus a summary embed to a Discord channel. The token is the same one as the Async PR mode.",
+      "translation": "En el diálogo Crear PR, haz clic en <em>Publicar en Discord</em> para enviar a un canal de Discord un token de pegado inteligente y un resumen incrustado. El token es el mismo que en el modo de PR asíncrono.",
+      "context": "p"
+    },
+    {
+      "source": "<strong>Best for:</strong> band channels, sharing in a community, audit trail of what was sent when.",
+      "translation": "<strong>Ideal para:</strong> canales de una banda, compartir en una comunidad y dejar constancia de qué se envió y cuándo.",
+      "context": "div"
+    },
+    {
+      "source": "Same network, real-time",
+      "translation": "Misma red, en tiempo real",
+      "context": "div"
+    },
+    {
+      "source": "UDP multicast peer discovery, direct TCP for the data. The host's file auto-transfers to the joiner. Edits flow both ways about once a second.",
+      "translation": "Detección de participantes por multicast UDP y TCP directo para los datos. El archivo del anfitrión se transfiere automáticamente a quien se une. Las ediciones fluyen en ambos sentidos más o menos una vez por segundo.",
+      "context": "p"
+    },
+    {
+      "source": "<strong>Best for:</strong> two PCs in the same room, office network, VPN. No internet required.",
+      "translation": "<strong>Ideal para:</strong> dos PC en la misma sala, una red de oficina o una VPN. No hace falta internet.",
+      "context": "div"
+    },
+    {
+      "source": "Across the internet",
+      "translation": "A través de internet",
+      "context": "div"
+    },
+    {
+      "source": "WebRTC + DTLS over a Cloudflare-Worker rendezvous. NAT traversal via STUN. Same 4-character code, same live-edit pipeline as LAN.",
+      "translation": "WebRTC + DTLS mediante un rendezvous en un Cloudflare Worker. Atravesado de NAT con STUN. El mismo código de 4 caracteres y el mismo flujo de edición en vivo que en LAN.",
+      "context": "p"
+    },
+    {
+      "source": "<strong>Best for:</strong> remote bandmate, friends in another city, or just two PCs that aren't on the same LAN.",
+      "translation": "<strong>Ideal para:</strong> un compañero de banda a distancia, amigos en otra ciudad o simplemente dos PC que no están en la misma LAN.",
+      "context": "div"
+    },
+    {
+      "source": "Session features",
+      "translation": "Funciones de la sesión",
+      "context": "h2"
+    },
+    {
+      "source": "The four modes above describe <em>how</em> peers connect. The two features below modify <em>what happens inside</em> a live (LAN or WAN) session - they are orthogonal to the transport choice.",
+      "translation": "Los cuatro modos anteriores describen <em>cómo</em> se conectan los participantes. Las dos funciones siguientes modifican <em>lo que ocurre dentro</em> de una sesión en vivo (LAN o WAN) y no dependen del tipo de transporte.",
+      "context": "p"
+    },
+    {
+      "source": "Presentation / hat-passing",
+      "translation": "Presentación / cesión del derecho de edición",
+      "context": "div"
+    },
+    {
+      "source": "One peer at a time holds <em>the hat</em> - editing rights. Every other peer follows along: viewport, zoom, track / channel visibility, active tool, edit cursor, and the presenter's selected notes all mirror onto every viewer's screen. Pass the hat with a request-and-approve handshake; host can reclaim it from a silent presenter.",
+      "translation": "Un participante a la vez tiene <em>el derecho de edición</em>. Todos los demás lo siguen: la vista, el zoom, la visibilidad de pistas y canales, la herramienta activa, el cursor de edición y las notas seleccionadas del presentador se reflejan en la pantalla de cada espectador. El derecho de edición se cede con un handshake de solicitud y aprobación; el anfitrión puede recuperarlo de un presentador que no responde.",
+      "context": "p"
+    },
+    {
+      "source": "<strong>Best for:</strong> tutorial streams, classroom teaching, AI walkthroughs, MIDI code review - anywhere zero-noise demonstration matters.",
+      "translation": "<strong>Ideal para:</strong> streams de tutoriales, clases, demostraciones con IA y revisión de código MIDI: en cualquier situación en la que importe una demostración sin ruido.",
+      "context": "div"
+    },
+    {
+      "source": "Chat",
+      "translation": "Chat",
+      "context": "h3"
+    },
+    {
+      "source": "In-session text side-channel",
+      "translation": "Canal de texto dentro de la sesión",
+      "context": "div"
+    },
+    {
+      "source": "A small text chat panel that appears in the lower sidebar whenever a Live Session is active. Talk to your peers without needing a separate Discord / voice channel open. Plain UTF-8 text, in-memory only (no persistence), 4&nbsp;KB cap per message, unread badge + tab blink for incoming messages.",
+      "translation": "Un pequeño panel de chat de texto que aparece en la barra lateral inferior mientras hay una sesión en vivo activa. Habla con los demás participantes sin tener que abrir un canal aparte de Discord o de voz. Texto UTF-8 sin formato, solo en memoria (sin persistencia), límite de 4&nbsp;KB por mensaje, indicador de no leídos y parpadeo de la pestaña cuando llegan mensajes.",
+      "context": "p"
+    },
+    {
+      "source": "<strong>Best for:</strong> \"play from bar 12\", \"I'm stuck on the F# in bar 5\", \"can you slow down?\" - short conversational nudges while editing or watching.",
+      "translation": "<strong>Ideal para:</strong> “toca desde el compás 12”, “me he atascado con el Fa# del compás 5”, “¿puedes ir más despacio?”: avisos breves y conversacionales mientras editas o miras.",
+      "context": "div"
+    },
+    {
+      "source": "Mode comparison",
+      "translation": "Comparación de modos",
+      "context": "h2"
+    },
+    {
+      "source": "All four modes share the same diff engine and apply pipeline. They differ in <em>how the bytes get from one machine to the other</em> and what kind of latency / setup that implies.",
+      "translation": "Los cuatro modos comparten el mismo motor de diferencias y el mismo proceso de aplicación. Se distinguen en <em>cómo llegan los bytes de una máquina a la otra</em> y en la latencia y la preparación que eso implica.",
+      "context": "p"
+    },
+    {
+      "source": "Realtime?",
+      "translation": "¿Tiempo real?",
+      "context": "td>b"
+    },
+    {
+      "source": "<span class=\"no\">No</span> - manual review",
+      "translation": "<span class=\"no\">No</span> - revisión manual",
+      "context": "td"
+    },
+    {
+      "source": "<span class=\"yes\">Yes</span> (~1 s)",
+      "translation": "<span class=\"yes\">Sí</span> (~1 s)",
+      "context": "td"
+    },
+    {
+      "source": "<span class=\"yes\">Yes</span> (~1 s + WAN RTT)",
+      "translation": "<span class=\"yes\">Sí</span> (~1 s + RTT de WAN)",
+      "context": "td"
+    },
+    {
+      "source": "Internet required?",
+      "translation": "¿Hace falta internet?",
+      "context": "td>b"
+    },
+    {
+      "source": "<span class=\"no\">No</span> - works offline",
+      "translation": "<span class=\"no\">No</span> - funciona sin conexión",
+      "context": "td"
+    },
+    {
+      "source": "<span class=\"yes\">Yes</span> - Discord API",
+      "translation": "<span class=\"yes\">Sí</span> - API de Discord",
+      "context": "td"
+    },
+    {
+      "source": "No",
+      "translation": "No",
+      "context": "td>span"
+    },
+    {
+      "source": "<span class=\"yes\">Yes</span> - rendezvous + STUN",
+      "translation": "<span class=\"yes\">Sí</span> - rendezvous + STUN",
+      "context": "td"
+    },
+    {
+      "source": "Encryption on the wire",
+      "translation": "Cifrado en la red",
+      "context": "td>b"
+    },
+    {
+      "source": "n/a (file payload only)",
+      "translation": "no aplica (solo la carga del archivo)",
+      "context": "td"
+    },
+    {
+      "source": "HTTPS to Discord",
+      "translation": "HTTPS hacia Discord",
+      "context": "td"
+    },
+    {
+      "source": "<span class=\"partial\">Plain TCP</span> on LAN",
+      "translation": "<span class=\"partial\">TCP sin cifrar</span> en LAN",
+      "context": "td"
+    },
+    {
+      "source": "<span class=\"yes\">DTLS</span> end-to-end",
+      "translation": "<span class=\"yes\">DTLS</span> de extremo a extremo",
+      "context": "td"
+    },
+    {
+      "source": "Third-party server in path",
+      "translation": "Servidor de terceros en el camino",
+      "context": "td>b"
+    },
+    {
+      "source": "Cloudflare (handshake only)",
+      "translation": "Cloudflare (solo el handshake)",
+      "context": "td"
+    },
+    {
+      "source": "Multi-peer (3+)",
+      "translation": "Varios participantes (3 o más)",
+      "context": "td>b"
+    },
+    {
+      "source": "Yes (re-share the token)",
+      "translation": "Sí (vuelve a compartir el token)",
+      "context": "td"
+    },
+    {
+      "source": "Yes (channel members)",
+      "translation": "Sí (miembros del canal)",
+      "context": "td"
+    },
+    {
+      "source": "Yes (host-star topology)",
+      "translation": "Sí (topología en estrella con el anfitrión en el centro)",
+      "context": "td"
+    },
+    {
+      "source": "<span class=\"yes\">Yes</span> - up to 8 peers per session",
+      "translation": "<span class=\"yes\">Sí</span> - hasta 8 participantes por sesión",
+      "context": "td"
+    },
+    {
+      "source": "Setup time",
+      "translation": "Tiempo de preparación",
+      "context": "td>b"
+    },
+    {
+      "source": "~5 s (paste token)",
+      "translation": "~5 s (pegar el token)",
+      "context": "td"
+    },
+    {
+      "source": "~2 min (webhook URL)",
+      "translation": "~2 min (URL del webhook)",
+      "context": "td"
+    },
+    {
+      "source": "~10 s (discovery)",
+      "translation": "~10 s (detección)",
+      "context": "td"
+    },
+    {
+      "source": "~30 s (code share + handshake)",
+      "translation": "~30 s (compartir el código + handshake)",
+      "context": "td"
+    },
+    {
+      "source": "Reviewer can cherry-pick?",
+      "translation": "¿Quien revisa puede elegir qué aplicar?",
+      "context": "td>b"
+    },
+    {
+      "source": "Yes",
+      "translation": "Sí",
+      "context": "td>span"
+    },
+    {
+      "source": "<span class=\"yes\">Yes</span> (same review dialog)",
+      "translation": "<span class=\"yes\">Sí</span> (el mismo diálogo de revisión)",
+      "context": "td"
+    },
+    {
+      "source": "Review-mode toggle",
+      "translation": "Interruptor del modo de revisión",
+      "context": "td>span"
+    },
+    {
+      "source": "Common concepts",
+      "translation": "Conceptos comunes",
+      "context": "h2"
+    },
+    {
+      "source": "Every mode shares these building blocks - learn them once, recognise them across the UI.",
+      "translation": "Todos los modos comparten estos elementos básicos: apréndelos una vez y los reconocerás en toda la interfaz.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F464; Identity",
+      "translation": "&#x1F464; Identidad",
+      "context": "h4"
+    },
+    {
+      "source": "A <em>display name</em> (you pick it) plus a <em>machine UUID</em> (auto-generated, stays on this PC). No accounts, no passwords, no key exchange.",
+      "translation": "Un <em>nombre visible</em> (lo eliges tú) más un <em>UUID de equipo</em> (se genera automáticamente y se queda en este PC). Sin cuentas, sin contraseñas, sin intercambio de claves.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F4D2; Sidecar (<code>.collab</code>)",
+      "translation": "&#x1F4D2; Archivo auxiliar (<code>.collab</code>)",
+      "context": "h4"
+    },
+    {
+      "source": "A small JSON file next to your <code>.mid</code> that records who changed what, when. Acts as your local commit log. Optional - only created once you opt in to collab on a file.",
+      "translation": "Un pequeño archivo JSON junto a tu <code>.mid</code> que registra quién cambió qué y cuándo. Funciona como tu registro local de commits. Es opcional: solo se crea cuando decides usar la colaboración en un archivo.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F517; Smart-paste token",
+      "translation": "&#x1F517; Token de pegado inteligente",
+      "context": "h4"
+    },
+    {
+      "source": "Compact text that encodes a full PR bundle (zlib + base64-url). Starts with <code>midiedit-pr://v1:</code> so MidiEditor recognises it on <code>Ctrl+V</code>.",
+      "translation": "Texto compacto que codifica un bundle de PR completo (zlib + base64-url). Empieza por <code>midiedit-pr://v1:</code>, así MidiEditor lo reconoce con <code>Ctrl+V</code>.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F511; Session ID",
+      "translation": "&#x1F511; ID de sesión",
+      "context": "h4"
+    },
+    {
+      "source": "A per-file random ID stored inside the sidecar. Used by Live mode to figure out whether your local copy and the host's copy are tracking the same logical file.",
+      "translation": "Un ID aleatorio por archivo, guardado dentro del archivo auxiliar. El modo en vivo lo usa para saber si tu copia local y la del anfitrión siguen el mismo archivo lógico.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F501; Auto-init",
+      "translation": "&#x1F501; Inicialización automática",
+      "context": "h4"
+    },
+    {
+      "source": "The first time you create a PR, import a token, or start a Live Session, MidiEditor adds the sidecar and a session ID for you. Nothing happens until you opt in.",
+      "translation": "La primera vez que creas un PR, importas un token o inicias una sesión en vivo, MidiEditor añade por ti el archivo auxiliar y un ID de sesión. No ocurre nada hasta que lo decides.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F6E1;&#xFE0F; Work-on-copy",
+      "translation": "&#x1F6E1;&#xFE0F; Trabajar sobre una copia",
+      "context": "h4"
+    },
+    {
+      "source": "When hosting a Live Session, MidiEditor saves a <code>&lt;name&gt;_shared.mid</code> in <code>Documents/MidiEditor_AI/shared</code> and edits that. Your original stays untouched. On by default.",
+      "translation": "Al alojar una sesión en vivo, MidiEditor guarda un <code>&lt;name&gt;_shared.mid</code> en <code>Documents/MidiEditor_AI/shared</code> y edita ese archivo. Tu original no se toca. Está activado de forma predeterminada.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F5C2;&#xFE0F; One document per session",
+      "translation": "&#x1F5C2;&#xFE0F; Un documento por sesión",
+      "context": "h4"
+    },
+    {
+      "source": "A Live Session shares a single document. While one is running, the <a href=\"editor-groups.html\">tabs and editor groups</a> are locked to that document - the other tabs stay put and reopen for editing the moment the session ends. You can still keep several files open in tabs before you start.",
+      "translation": "Una sesión en vivo comparte un único documento. Mientras hay una en marcha, las <a href=\"editor-groups.html\">pestañas y los grupos de editores</a> quedan bloqueados en ese documento; las demás pestañas se quedan como están y vuelven a estar disponibles para editar en cuanto termina la sesión. Antes de empezar, puedes mantener abiertos varios archivos en pestañas.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F4DC; History tab",
+      "translation": "&#x1F4DC; Pestaña Historial",
+      "context": "h4"
+    },
+    {
+      "source": "The <em>Collaboration</em> tab shows every commit on the current file (local + remote). Each row expands to show the per-hunk diff that produced it.",
+      "translation": "La pestaña <em>Colaboración</em> muestra todos los commits del archivo actual (locales y remotos). Cada fila se expande para mostrar el diff por hunk que lo originó.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F510; DTLS / WebRTC",
+      "translation": "&#x1F510; DTLS / WebRTC",
+      "context": "h4"
+    },
+    {
+      "source": "WAN Live uses a self-signed DTLS certificate per session, fingerprinted in the SDP. Once the handshake completes, MIDI traffic flows peer-to-peer - the rendezvous server never sees your edits.",
+      "translation": "WAN Live usa un certificado DTLS autofirmado por sesión, con su huella en el SDP. Cuando termina el handshake, el tráfico MIDI fluye de participante a participante; el servidor de rendezvous nunca ve tus ediciones.",
+      "context": "p"
+    },
+    {
+      "source": "Privacy &amp; data flow",
+      "translation": "Privacidad y flujo de datos",
+      "context": "h2"
+    },
+    {
+      "source": "&#x1F50E; What leaves your machine, and when",
+      "translation": "&#x1F50E; Qué sale de tu equipo y cuándo",
+      "context": "h3"
+    },
+    {
+      "source": "Collab is opt-in across the board. With every feature off (default), nothing collab-related ever touches the network.",
+      "translation": "La colaboración es opcional en todo. Con todas las funciones desactivadas (lo predeterminado), nada relacionado con la colaboración toca nunca la red.",
+      "context": "p"
+    },
+    {
+      "source": "<b>Async PR &amp; Discord:</b> nothing until you act in the Create-PR dialog. <em>Copy token</em> puts a token on your clipboard; <em>Post to Discord</em> sends one HTTPS POST to your configured Discord webhook URL. Posting is a deliberate click each time, never automatic.",
+      "translation": "<b>PR asíncrono y Discord:</b> no se envía nada hasta que actúas en el diálogo Crear PR. <em>Copiar token</em> pone un token en el portapapeles; <em>Publicar en Discord</em> envía un único POST HTTPS a la URL del webhook de Discord que configuraste. Publicar es siempre un clic deliberado, nunca automático.",
+      "context": "li"
+    },
+    {
+      "source": "<b>LAN Live:</b> while hosting / joined, UDP multicast announces your machine on the local broadcast group. The MIDI bytes themselves stay between the two PCs over plain TCP.",
+      "translation": "<b>LAN en vivo:</b> mientras alojas o estás unido, un multicast UDP anuncia tu equipo en el grupo de difusión local. Los propios bytes MIDI quedan entre los dos PC por TCP sin cifrar.",
+      "context": "li"
+    },
+    {
+      "source": "<b>WAN Live:</b> three small HTTPS calls to the rendezvous Worker (offer / get / answer), then a STUN exchange (your public IP becomes visible to the peer), then DTLS direct. The Worker never sees the MIDI traffic.",
+      "translation": "<b>WAN en vivo:</b> tres pequeñas llamadas HTTPS al Worker de rendezvous (offer / get / answer), después un intercambio STUN (tu IP pública pasa a ser visible para el otro participante) y por último DTLS directo. El Worker nunca ve el tráfico MIDI.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Telemetry:</b> none. The editor doesn't phone home for anything except the optional <a href=\"setup.html#updates\">auto-updater</a> - same as without collab enabled.",
+      "translation": "<b>Telemetría:</b> ninguna. El editor no envía datos a ningún sitio, salvo el <a href=\"setup.html#updates\">actualizador automático</a> opcional, igual que sin la colaboración activada.",
+      "context": "li"
+    },
+    {
+      "source": "First-time gotcha: Windows firewall",
+      "translation": "Primer problema habitual: el firewall de Windows",
+      "context": "h2"
+    },
+    {
+      "source": "&#x26A0;&#xFE0F; If \"Connection Test\" fails on first run",
+      "translation": "&#x26A0;&#xFE0F; Si la prueba de conexión falla la primera vez",
+      "context": "h3"
+    },
+    {
+      "source": "Most likely cause on Windows: <b>Windows Defender Firewall (or your antivirus) silently blocks the app's outbound HTTPS</b> without showing the usual \"allow this app to access network\" prompt. The rendezvous URL works in your browser, but the in-app Connection Test times out with no specific error.",
+      "translation": "Causa más probable en Windows: <b>el Firewall de Windows Defender (o tu antivirus) bloquea en silencio el HTTPS saliente de la aplicación</b> sin mostrar el aviso habitual de “permitir que esta aplicación acceda a la red”. La URL del rendezvous funciona en tu navegador, pero la prueba de conexión de la aplicación agota el tiempo sin ningún error concreto.",
+      "context": "p"
+    },
+    {
+      "source": "One-time fix:",
+      "translation": "Solución de una sola vez:",
+      "context": "p>b"
+    },
+    {
+      "source": "Windows Security &rarr; Firewall &amp; network protection &rarr; <em>Allow an app through firewall</em>",
+      "translation": "Seguridad de Windows &rarr; Protección de firewall y red &rarr; <em>Permitir una aplicación a través del firewall</em>",
+      "context": "li"
+    },
+    {
+      "source": "Add <code>MidiEditorAI.exe</code>, check both Private + Public",
+      "translation": "Añade <code>MidiEditorAI.exe</code> y marca tanto Privada como Pública",
+      "context": "li"
+    },
+    {
+      "source": "If you have third-party AV (Bitdefender / Norton / Kaspersky / McAfee / ESET), add an exception there as well",
+      "translation": "Si tienes un antivirus de terceros (Bitdefender / Norton / Kaspersky / McAfee / ESET), añade una excepción también ahí",
+      "context": "li"
+    },
+    {
+      "source": "The Connection Test now detects this signature and shows a specific hint inline. Full details on <a href=\"collab-wan.html#firewall\">the WAN troubleshooting page</a>.",
+      "translation": "Ahora la prueba de conexión detecta esta situación y muestra una indicación concreta en la misma ventana. Todos los detalles en <a href=\"collab-wan.html#firewall\">la página de solución de problemas de WAN</a>.",
+      "context": "p"
+    },
+    {
+      "source": "Where to next?",
+      "translation": "¿Adónde ir ahora?",
+      "context": "h2"
+    },
+    {
+      "source": "Smart-paste tokens, the Review dialog, and the Create-PR flow.",
+      "translation": "Tokens de pegado inteligente, el diálogo de revisión y el flujo de crear PR.",
+      "context": "p"
+    },
+    {
+      "source": "Read &rarr;",
+      "translation": "Leer &rarr;",
+      "context": "div>a"
+    },
+    {
+      "source": "How MidiEditor uses the webhook: where to set the URL and what each PR posts.",
+      "translation": "Cómo usa MidiEditor el webhook: dónde configurar la URL y qué publica cada PR.",
+      "context": "p"
+    },
+    {
+      "source": "Discovery, pairing code, file-transfer-on-join, multi-peer host.",
+      "translation": "Detección, código de emparejamiento, transferencia del archivo al unirse y anfitrión con varios participantes.",
+      "context": "p"
+    },
+    {
+      "source": "WebRTC, the rendezvous worker, Connection Test, auto-reconnect.",
+      "translation": "WebRTC, el Worker de rendezvous, la prueba de conexión y la reconexión automática.",
+      "context": "p"
+    },
+    {
+      "source": "Show Mode &#x1F3A9;",
+      "translation": "Modo de presentación &#x1F3A9;",
+      "context": "h3"
+    },
+    {
+      "source": "Hat-passing presentation sessions, follow-the-host viewport / selection, viewer locks.",
+      "translation": "Sesiones de presentación con cesión del derecho de edición, vista y selección que siguen al anfitrión, y bloqueos para los espectadores.",
+      "context": "p"
+    },
+    {
+      "source": "In-session Chat &#x1F4AC;",
+      "translation": "Chat de la sesión &#x1F4AC;",
+      "context": "h3"
+    },
+    {
+      "source": "Lightweight text chat panel for the lower sidebar. Works in LAN, WAN, Edit, and Show.",
+      "translation": "Panel de chat de texto ligero para la barra lateral inferior. Funciona en LAN, WAN, edición y presentación.",
+      "context": "p"
+    },
+    {
+      "source": "Deploy your own rendezvous Worker in five minutes. Cost: free tier.",
+      "translation": "Despliega tu propio Worker de rendezvous en cinco minutos. Coste: nivel gratuito.",
+      "context": "p"
+    },
+    {
+      "source": "Walkthrough &rarr;",
+      "translation": "Guía &rarr;",
+      "context": "div>a"
+    },
+    {
+      "source": "Settings reference",
+      "translation": "Referencia de configuración",
+      "context": "h3"
+    },
+    {
+      "source": "Every toggle on the Collaboration tab, what it does, and when to flip it.",
+      "translation": "Cada opción de la pestaña Colaboración, qué hace y cuándo conviene cambiarla.",
+      "context": "p"
+    },
+    {
+      "source": "Reference &rarr;",
+      "translation": "Referencia &rarr;",
+      "context": "div>a"
+    }
+  ]
+}

@@ -1,0 +1,222 @@
+{
+  "language": "es",
+  "page": "playback.html",
+  "segments": [
+    {
+      "source": "Playback - MidiEditor AI Manual",
+      "translation": "Reproducción - Manual de MidiEditor AI",
+      "context": "title"
+    },
+    {
+      "source": "MidiEditor allows you to play the song when you have selected an <a href=\"setup.html#io\">output device</a>.",
+      "translation": "MidiEditor te permite reproducir la canción cuando has elegido un <a href=\"setup.html#io\">dispositivo de salida</a>.",
+      "context": "p"
+    },
+    {
+      "source": "You can find buttons for the playback in the toolbar: start playback (<img src=\"tools/play.png\" width=\"12\" height=\"12\">), pause (<img src=\"tools/pause.png\" width=\"12\" height=\"12\">), stop (<img src=\"tools/stop.png\" width=\"12\" height=\"12\">), and record (<img src=\"tools/record.png\" width=\"12\" height=\"12\">). Individual tracks and channels can be <a href=\"#muting-tracks-channels\">muted</a>, the <a href=\"#metronome\">metronome</a> toggled, and MIDI data <a href=\"#recording\">recorded</a> from an input device.",
+      "translation": "Los botones de reproducción están en la barra de herramientas: iniciar la reproducción (<img src=\"tools/play.png\" width=\"12\" height=\"12\">), pausa (<img src=\"tools/pause.png\" width=\"12\" height=\"12\">), detener (<img src=\"tools/stop.png\" width=\"12\" height=\"12\">) y grabar (<img src=\"tools/record.png\" width=\"12\" height=\"12\">). Puedes <a href=\"#muting-tracks-channels\">silenciar</a> pistas y canales por separado, activar o desactivar el <a href=\"#metronome\">metrónomo</a> y <a href=\"#recording\">grabar</a> datos MIDI desde un dispositivo de entrada.",
+      "context": "p"
+    },
+    {
+      "source": "Muting Tracks and Channels",
+      "translation": "Silenciar pistas y canales",
+      "context": "h3"
+    },
+    {
+      "source": "Sometimes it makes sense to play only specific channels or tracks in order to listen to one or more instruments at a time. Hence, specific tracks and channels can be muted. If either the track or the channels assigned to a Midi event is muted, the event will be ignored during the playback. Hence, notes of muted tracks and channels will not be audible during the playback.",
+      "translation": "A veces conviene reproducir solo algunos canales o pistas para escuchar uno o varios instrumentos a la vez. Por eso se pueden silenciar pistas y canales concretos. Si la pista o el canal asignado a un evento MIDI está silenciado, el evento se ignora durante la reproducción. Por tanto, las notas de las pistas y los canales silenciados no se oyen durante la reproducción.",
+      "context": "p"
+    },
+    {
+      "source": "In order to mute a specific track or a channel, please press <img src=\"tools/loud.png\" width=\"12px\" height=\"12px\"/> in the according list in the <a href=\"editor-and-components.html#track_editor\">track editor</a> or the <a href=\"editor-and-components.html#channel_editor\">channel editor</a>. Click again in order to make the channel or track audible again.",
+      "translation": "Para silenciar una pista o un canal concreto, pulsa <img src=\"tools/loud.png\" width=\"12px\" height=\"12px\"/> en la lista correspondiente del <a href=\"editor-and-components.html#track_editor\">editor de pistas</a> o del <a href=\"editor-and-components.html#channel_editor\">editor de canales</a>. Vuelve a hacer clic para que el canal o la pista se oiga de nuevo.",
+      "context": "p"
+    },
+    {
+      "source": "Moreover, there are actions which allow you to mute or make audible all tracks or channels at once. These buttons (<img src=\"tools/all_audible.png\" width=\"12\" height=\"12\"> / <img src=\"tools/all_mute.png\" width=\"12\" height=\"12\">) can be found in the toolbar as well as in the <a href=\"editor-and-components.html#track_editor\">track editor</a> or the <a href=\"editor-and-components.html#channel_editor\">channel editor</a>.",
+      "translation": "Además, hay acciones que silencian o vuelven audibles todas las pistas o todos los canales a la vez. Estos botones (<img src=\"tools/all_audible.png\" width=\"12\" height=\"12\"> / <img src=\"tools/all_mute.png\" width=\"12\" height=\"12\">) están en la barra de herramientas y también en el <a href=\"editor-and-components.html#track_editor\">editor de pistas</a> o el <a href=\"editor-and-components.html#channel_editor\">editor de canales</a>.",
+      "context": "p"
+    },
+    {
+      "source": "If you want to play one channel alone, the channel can be marked to be the &quot;solo channel&quot;. This will automatically mute all other channels without having to mute them manually. The solo mode can be entered by clicking <img src=\"tools/solo.png\" width=\"12px\" height=\"12px\"/> for the according channel in the <a href=\"editor-and-components.html#channel_editor\">channel editor</a>.",
+      "translation": "Si quieres reproducir un solo canal, puedes marcarlo como “canal solo”. Así se silencian automáticamente todos los demás canales sin tener que hacerlo uno a uno. Para activar el modo solo, haz clic en <img src=\"tools/solo.png\" width=\"12px\" height=\"12px\"/> en el canal correspondiente del <a href=\"editor-and-components.html#channel_editor\">editor de canales</a>.",
+      "context": "p"
+    },
+    {
+      "source": "Setting the Cursor",
+      "translation": "Colocar el cursor",
+      "context": "h3"
+    },
+    {
+      "source": "You can specify the position in the song where the playback starts when pressing the play button. This can be done by double clicking into the time line above the <a href=\"editor-and-components.html#event-view\">event view</a>.",
+      "translation": "Puedes indicar en qué punto de la canción empieza la reproducción al pulsar el botón de reproducir. Para ello, haz doble clic en la línea de tiempo situada sobre la <a href=\"editor-and-components.html#event-view\">vista de eventos</a>.",
+      "context": "p"
+    },
+    {
+      "source": "The toolbar also provides actions to move the cursor to the next or previous measure (<img src=\"tools/back.png\" width=\"12px\" height=\"12px\"/> and <img src=\"tools/forward.png\" width=\"12px\" height=\"12px\"/>), the next or previous marker (<img src=\"tools/back_marker.png\" width=\"12px\" height=\"12px\"/> and <img src=\"tools/forward_marker.png\" width=\"12px\" height=\"12px\"/>), or reset the cursor to start the playback at the beginning of the file (<img src=\"tools/back_to_begin.png\" width=\"12px\" height=\"12px\"/>).",
+      "translation": "La barra de herramientas también ofrece acciones para mover el cursor al compás siguiente o anterior (<img src=\"tools/back.png\" width=\"12px\" height=\"12px\"/> y <img src=\"tools/forward.png\" width=\"12px\" height=\"12px\"/>), al marcador siguiente o anterior (<img src=\"tools/back_marker.png\" width=\"12px\" height=\"12px\"/> y <img src=\"tools/forward_marker.png\" width=\"12px\" height=\"12px\"/>), o para devolver el cursor al principio y empezar la reproducción desde el inicio del archivo (<img src=\"tools/back_to_begin.png\" width=\"12px\" height=\"12px\"/>).",
+      "context": "p"
+    },
+    {
+      "source": "Speed",
+      "translation": "Velocidad",
+      "context": "h3"
+    },
+    {
+      "source": "Sometimes it will be useful to slow down the playback speed (or to speed it up). This can be done by setting the playback speed in the toolbar. Setting the playback speed to 1 (default) will play at normal speed, while setting it to 2 will result in a two times faster playback speed. Playback speeds lower than 1 will slow down the playback.",
+      "translation": "A veces resulta útil reducir la velocidad de reproducción (o aumentarla). Se hace ajustando la velocidad de reproducción en la barra de herramientas. Con la velocidad en 1 (valor predeterminado) se reproduce a velocidad normal, y con 2 la reproducción es dos veces más rápida. Con velocidades inferiores a 1, la reproducción se ralentiza.",
+      "context": "p"
+    },
+    {
+      "source": "Smooth Playback Scrolling",
+      "translation": "Desplazamiento suave durante la reproducción",
+      "context": "h3"
+    },
+    {
+      "source": "By default the event view jumps by a full screen width when the playback cursor reaches the edge. With <b>Smooth Playback Scrolling</b> enabled, the viewport <i>follows</i> the cursor in real time, keeping it roughly centred so you never lose sight of what&rsquo;s playing.",
+      "translation": "De forma predeterminada, la vista de eventos salta un ancho de pantalla completo cuando el cursor de reproducción llega al borde. Con <b>Desplazamiento suave durante la reproducción</b> activado, la vista <i>sigue</i> al cursor en tiempo real y lo mantiene más o menos centrado, para que nunca pierdas de vista lo que suena.",
+      "context": "p",
+      "hints": {
+        "Smooth Playback Scrolling": [
+          "Desplazamiento suave durante la reproducción"
+        ]
+      }
+    },
+    {
+      "source": "Smooth playback scrolling",
+      "translation": "Desplazamiento suave durante la reproducción",
+      "context": "attr:aria-label video"
+    },
+    {
+      "source": "Animated GIF showing the viewport smoothly following the playback cursor",
+      "translation": "GIF animado que muestra cómo la vista sigue suavemente al cursor de reproducción",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Smooth scrolling keeps the playback cursor in view at all times.",
+      "translation": "El desplazamiento suave mantiene siempre el cursor de reproducción a la vista.",
+      "context": "p"
+    },
+    {
+      "source": "Toggle the feature in <b>Settings &rarr; Appearance</b> or in <b>Settings &rarr; Additional Midi Settings</b>. When disabled, the classic page-jump behaviour is used.",
+      "translation": "Activa la función en <b>Configuración &rarr; Apariencia</b> o en <b>Configuración &rarr; Configuración MIDI adicional</b>. Si está desactivada, se usa el comportamiento clásico de salto de página.",
+      "context": "p",
+      "hints": {
+        "Settings": [
+          "Configuración"
+        ],
+        "Appearance": [
+          "Apariencia"
+        ],
+        "Additional Midi Settings": [
+          "Configuración MIDI adicional"
+        ]
+      }
+    },
+    {
+      "source": "Live Side Panels During Playback",
+      "translation": "Paneles laterales activos durante la reproducción",
+      "context": "h3"
+    },
+    {
+      "source": "The <b>Tracks</b>, <b>Channels</b>, <b>Event</b> and <b>Protocol</b> side panels stay <b>fully interactive</b> by default during playback and recording - you can toggle channel or track visibility, browse the protocol log, and inspect events in the Event tab while the song is playing.",
+      "translation": "Los paneles laterales <b>Pistas</b>, <b>Canales</b>, <b>Evento</b> y <b>Protocolo</b> siguen siendo <b>totalmente interactivos</b> de forma predeterminada durante la reproducción y la grabación: puedes cambiar la visibilidad de canales o pistas, consultar el registro del protocolo e inspeccionar eventos en la pestaña Evento mientras suena la canción.",
+      "context": "p",
+      "hints": {
+        "Tracks": [
+          "Pistas"
+        ],
+        "Channels": [
+          "Canales"
+        ],
+        "Event": [
+          "Evento"
+        ],
+        "Protocol": [
+          "Protocolo"
+        ]
+      }
+    },
+    {
+      "source": "System &amp; Performance settings showing the new Lock side panels during playback toggle",
+      "translation": "Los ajustes de Sistema y rendimiento con la opción Bloquear los paneles laterales durante la reproducción",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Settings &rarr; System &amp; Performance &rarr; Playback - opt back into the legacy lock-during-playback behaviour.",
+      "translation": "Configuración &rarr; Sistema y rendimiento &rarr; Reproducción: vuelve al comportamiento antiguo de bloqueo durante la reproducción.",
+      "context": "p"
+    },
+    {
+      "source": "If you preferred the old behaviour (e.g. to avoid accidental edits while listening), open <b>Settings &rarr; System &amp; Performance &rarr; Playback</b> and tick <b>&ldquo;Lock side panels during playback&rdquo;</b>. The setting is stored under <code>playback/lock_panels</code> and applies immediately to the next play/record session.",
+      "translation": "Si prefieres el comportamiento antiguo (por ejemplo, para evitar ediciones accidentales mientras escuchas), abre <b>Configuración &rarr; Sistema y rendimiento &rarr; Reproducción</b> y marca <b>“Bloquear los paneles laterales durante la reproducción”</b>. El ajuste se guarda en <code>playback/lock_panels</code> y se aplica de inmediato en la siguiente sesión de reproducción o grabación.",
+      "context": "p",
+      "hints": {
+        "Settings": [
+          "Configuración"
+        ],
+        "System & Performance": [
+          "Sistema y rendimiento"
+        ],
+        "Playback": [
+          "Reproducción"
+        ]
+      }
+    },
+    {
+      "source": "Metronome",
+      "translation": "Metrónomo",
+      "context": "h3"
+    },
+    {
+      "source": "The metronome can be enabled or disabled in the toolbar. Enabling the metronome will result in a metronome sound at each beat during the playback.",
+      "translation": "El metrónomo se puede activar o desactivar en la barra de herramientas. Si lo activas, se oye un sonido de metrónomo en cada pulso durante la reproducción.",
+      "context": "p"
+    },
+    {
+      "source": "Locking the Screen",
+      "translation": "Bloquear la pantalla",
+      "context": "h3"
+    },
+    {
+      "source": "When you play a song and there must not be any delays while playing you may have to lock the screen by enabling <img src=\"tools/screen_locked.png\" width=\"12px\" height=\"12px\"/> in the toolbar. This means that the <a href=\"editor-and-components.html#event-view\"> event view</a> does not follow the cursor while playing, because the repainting of the window can cause a short delay on slower machines.",
+      "translation": "Cuando reproduces una canción y no puede haber ningún retraso, quizá tengas que bloquear la pantalla activando <img src=\"tools/screen_locked.png\" width=\"12px\" height=\"12px\"/> en la barra de herramientas. Así, la <a href=\"editor-and-components.html#event-view\"> vista de eventos</a> no sigue al cursor durante la reproducción, porque redibujar la ventana puede causar un breve retraso en equipos más lentos.",
+      "context": "p"
+    },
+    {
+      "source": "Recording MIDI Data",
+      "translation": "Grabar datos MIDI",
+      "context": "h3"
+    },
+    {
+      "source": "MidiEditor can record MIDI data from an <a href=\"setup.html#io\">input device</a>, e.g. a digital piano.",
+      "translation": "MidiEditor puede grabar datos MIDI desde un <a href=\"setup.html#io\">dispositivo de entrada</a>, por ejemplo un piano digital.",
+      "context": "p"
+    },
+    {
+      "source": "To start a recording, press the record button (<img src=\"tools/record.png\" width=\"12\" height=\"12\">) in the toolbar. MidiEditor will start a playback (which will allow you to hear any previously entered events) and listen to the <a href=\"setup.html#io\">input device</a> at the same time. Notes and other events played via the input device are added to the currently loaded MIDI file at the time they were played.",
+      "translation": "Para iniciar una grabación, pulsa el botón de grabar (<img src=\"tools/record.png\" width=\"12\" height=\"12\">) en la barra de herramientas. MidiEditor iniciará una reproducción (que te permite oír los eventos introducidos antes) y escuchará el <a href=\"setup.html#io\">dispositivo de entrada</a> al mismo tiempo. Las notas y otros eventos tocados con el dispositivo de entrada se añaden al archivo MIDI cargado en el momento en que se tocaron.",
+      "context": "p"
+    },
+    {
+      "source": "After a recording has been finished, click the stop button (<img src=\"tools/stop.png\" width=\"12\" height=\"12\">) in the toolbar. If any events have been recorded, a dialog will pop up which allows you to specify how to handle the recorded events.",
+      "translation": "Cuando termines la grabación, haz clic en el botón de detener (<img src=\"tools/stop.png\" width=\"12\" height=\"12\">) de la barra de herramientas. Si se ha grabado algún evento, aparece un diálogo en el que puedes indicar cómo tratar los eventos grabados.",
+      "context": "p"
+    },
+    {
+      "source": "Add recorded Events dialog: track + channel selectors plus per-event-type checkboxes",
+      "translation": "Diálogo para añadir los eventos grabados: selectores de pista y canal, y casillas por cada tipo de evento",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "You can ignore some event types. All events with that type will not be added to the file, while all other events will be added at the time they have been played. You can also specify the track and the channel of the recorded events in the dialog. Press &quot;Ok&quot; to add the events to the file.",
+      "translation": "Puedes ignorar algunos tipos de evento. Ningún evento de ese tipo se añadirá al archivo, mientras que todos los demás se añaden en el momento en que se tocaron. En el diálogo también puedes indicar la pista y el canal de los eventos grabados. Pulsa “OK” para añadir los eventos al archivo.",
+      "context": "p"
+    },
+    {
+      "source": "After the events have been added, you may want to edit them - correcting wrong notes or adjusting the timing. The <a href=\"editing-midi-files.html#quantization\">quantization function</a> is especially useful in this context.",
+      "translation": "Cuando se hayan añadido los eventos, quizá quieras editarlos: corregir notas equivocadas o ajustar el tiempo. La <a href=\"editing-midi-files.html#quantization\">función de cuantización</a> es especialmente útil en este caso.",
+      "context": "p"
+    }
+  ]
+}

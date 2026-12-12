@@ -1,0 +1,191 @@
+{
+  "language": "fr",
+  "page": "collab-discord.html",
+  "segments": [
+    {
+      "source": "Discord Webhook Integration | MidiEditor AI Manual",
+      "translation": "Intégration du webhook Discord | Manuel de MidiEditor AI",
+      "context": "title"
+    },
+    {
+      "source": "Auto-post your MIDI change-sets to a Discord channel via webhook. Smart-paste tokens, embeds, summary text.",
+      "translation": "Publiez automatiquement vos jeux de modifications MIDI dans un canal Discord via un webhook. Tokens de collage intelligent, embeds, texte récapitulatif.",
+      "context": "meta:description"
+    },
+    {
+      "source": "&#x1F4E2; Discord Webhook Integration",
+      "translation": "&#x1F4E2; Intégration du webhook Discord",
+      "context": "h1"
+    },
+    {
+      "source": "Hook MidiEditor AI's <em>Create PR</em> action up to a Discord channel via a webhook URL. Every PR posts a summary embed plus the smart-paste token, so band members can drop into the editor with <code>Ctrl+V</code>.",
+      "translation": "Reliez l'action <em>Créer une PR</em> de MidiEditor AI à un canal Discord via une URL de webhook. Chaque PR publie un embed récapitulatif et le token de collage intelligent, pour que les membres du groupe puissent entrer dans l'éditeur avec <code>Ctrl+V</code>.",
+      "context": "p"
+    },
+    {
+      "source": "Discord channel showing a posted PR embed with title, commit summary, and the smart-paste token in a code block",
+      "translation": "Canal Discord montrant un embed de PR publié avec le titre, le résumé des commits et le token de collage intelligent dans un bloc de code",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "A posted PR embed - recipients copy the token from the code block and paste it in MidiEditor.",
+      "translation": "Un embed de PR publié - les destinataires copient le token depuis le bloc de code et le collent dans MidiEditor.",
+      "context": "div"
+    },
+    {
+      "source": "Webhook posting beats sending a token directly to one person whenever your audience is a community: a band Discord server, a music guild, a class of students. Pinning the channel preserves an audit trail of \"who shared what, when\". And because MidiEditor signs every PR with your display name, channel members can attribute changes without asking.",
+      "translation": "La publication par webhook est préférable à l'envoi d'un token à une seule personne dès que votre public est une communauté&nbsp;: un serveur Discord de groupe, une guilde de musiciens, une classe d'élèves. Épingler le canal conserve une trace de &laquo;&nbsp;qui a partagé quoi, et quand&nbsp;&raquo;. Et comme MidiEditor signe chaque PR avec votre nom d'affichage, les membres du canal peuvent attribuer les changements sans poser la question.",
+      "context": "p"
+    },
+    {
+      "source": "Set the URL once in Settings; from then on <em>Post to Discord</em> in the Create-PR dialog sends the PR to the channel. Nothing is posted on its own - a private one-off is shared with <em>Copy token</em> or <em>Save bundle...</em> instead.",
+      "translation": "Définissez l'URL une fois dans les Paramètres&nbsp;; ensuite, <em>Publier sur Discord</em> dans la boîte de dialogue Créer une PR envoie la PR au canal. Rien n'est publié automatiquement - un envoi privé ponctuel se fait plutôt avec <em>Copier le token</em> ou <em>Enregistrer le bundle...</em>.",
+      "context": "p"
+    },
+    {
+      "source": "Discord-side setup",
+      "translation": "Configuration côté Discord",
+      "context": "h2"
+    },
+    {
+      "source": "Discord's own documentation walks through webhook creation in detail and stays in sync with their UI changes. Use that as the canonical reference: <a href=\"https://support.discord.com/hc/en-us/articles/228383668-Intro-to-Webhooks\" target=\"_blank\" rel=\"noopener noreferrer\"> <b>Discord &middot; Intro to Webhooks &rarr;</b> </a>",
+      "translation": "La documentation de Discord décrit en détail la création d'un webhook et suit les évolutions de son interface. Servez-vous-en comme référence&nbsp;: <a href=\"https://support.discord.com/hc/en-us/articles/228383668-Intro-to-Webhooks\" target=\"_blank\" rel=\"noopener noreferrer\"> <b>Discord &middot; Intro to Webhooks &rarr;</b> </a>",
+      "context": "p"
+    },
+    {
+      "source": "The short version, for quick orientation:",
+      "translation": "La version courte, pour s'orienter rapidement&nbsp;:",
+      "context": "p"
+    },
+    {
+      "source": "Open the Discord server where you want PRs to land. Right-click the server name &rarr; <em>Server Settings</em>.",
+      "translation": "Ouvrez le serveur Discord où vous voulez recevoir les PR. Faites un clic droit sur le nom du serveur &rarr; <em>Paramètres du serveur</em>.",
+      "context": "li"
+    },
+    {
+      "source": "Pick <em>Integrations</em> from the left sidebar, then <em>Webhooks</em>.",
+      "translation": "Choisissez <em>Intégrations</em> dans la barre latérale gauche, puis <em>Webhooks</em>.",
+      "context": "li"
+    },
+    {
+      "source": "Click <em>New Webhook</em>. Pick the target channel; optionally set a name and avatar so the message attributions look right.",
+      "translation": "Cliquez sur <em>Nouveau webhook</em>. Choisissez le canal cible&nbsp;; vous pouvez aussi définir un nom et un avatar pour que l'attribution des messages soit claire.",
+      "context": "li"
+    },
+    {
+      "source": "Click <em>Copy Webhook URL</em>.",
+      "translation": "Cliquez sur <em>Copier l'URL du webhook</em>.",
+      "context": "li"
+    },
+    {
+      "source": "You only need this once per channel. Discord lets you create as many webhooks as you like - if you want different MidiEditor users in the same Discord server to post under different names, give each their own webhook (each user pastes their own URL into Settings).",
+      "translation": "Vous n'avez besoin de le faire qu'une fois par canal. Discord permet de créer autant de webhooks que vous voulez - si vous souhaitez que différents utilisateurs de MidiEditor sur le même serveur Discord publient sous des noms différents, donnez à chacun son propre webhook (chaque utilisateur colle sa propre URL dans les paramètres).",
+      "context": "p"
+    },
+    {
+      "source": "MidiEditor side",
+      "translation": "Côté MidiEditor",
+      "context": "h2"
+    },
+    {
+      "source": "Settings Collaboration tab with the Discord Webhook URL field highlighted",
+      "translation": "Onglet Collaboration des paramètres avec le champ URL du webhook Discord mis en évidence",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Paste the webhook URL into <em>Settings &rarr; Collaboration &rarr; Webhook URL</em>.",
+      "translation": "Collez l'URL du webhook dans <em>Paramètres &rarr; Collaboration &rarr; URL du webhook</em>.",
+      "context": "div"
+    },
+    {
+      "source": "Open <em>Edit &rarr; Settings &rarr; Collaboration</em>, scroll to the <em>Discord webhook</em> section, paste the URL into the field, and close the dialog. From here on, the button <em>Post to Discord</em> in the Create-PR dialog is available and posts the PR to your channel.",
+      "translation": "Ouvrez <em>Édition &rarr; Paramètres &rarr; Collaboration</em>, faites défiler jusqu'à la section <em>Webhook Discord</em>, collez l'URL dans le champ et fermez la boîte de dialogue. Dès lors, le bouton <em>Publier sur Discord</em> de la boîte de dialogue Créer une PR est disponible et publie la PR dans votre canal.",
+      "context": "p"
+    },
+    {
+      "source": "What gets posted",
+      "translation": "Ce qui est publié",
+      "context": "h2"
+    },
+    {
+      "source": "The posted message is a Discord embed plus the token in a code block. The embed shows:",
+      "translation": "Le message publié est un embed Discord plus le token dans un bloc de code. L'embed montre&nbsp;:",
+      "context": "p"
+    },
+    {
+      "source": "The PR's title and message exactly as you typed them",
+      "translation": "Le titre et le message de la PR, exactement comme vous les avez saisis",
+      "context": "li"
+    },
+    {
+      "source": "Your display name (from <em>Settings &rarr; Collaboration &rarr; Identity</em>)",
+      "translation": "Votre nom d'affichage (depuis <em>Paramètres &rarr; Collaboration &rarr; Identité</em>)",
+      "context": "li"
+    },
+    {
+      "source": "The number of commits and hunks bundled into the PR",
+      "translation": "Le nombre de commits et de hunks regroupés dans la PR",
+      "context": "li"
+    },
+    {
+      "source": "The source file name",
+      "translation": "Le nom du fichier source",
+      "context": "li"
+    },
+    {
+      "source": "The token follows in a triple-backtick code block, so it renders as monospace and can be selected with one click. MidiEditor's paste handler trims the surrounding backticks automatically, so the recipient just copies the whole block and presses <code>Ctrl+V</code> - no manual cleanup.",
+      "translation": "Le token suit dans un bloc de code à triple apostrophe inversée, si bien qu'il s'affiche en police à chasse fixe et peut être sélectionné d'un clic. Le gestionnaire de collage de MidiEditor supprime automatiquement les apostrophes inversées autour, donc le destinataire n'a qu'à copier tout le bloc et à appuyer sur <code>Ctrl+V</code> - aucun nettoyage manuel.",
+      "context": "p"
+    },
+    {
+      "source": "When NOT to post",
+      "translation": "Quand NE PAS publier",
+      "context": "h2"
+    },
+    {
+      "source": "A few situations where you'll want to share the PR another way than with <em>Post to Discord</em>:",
+      "translation": "Quelques situations où vous voudrez partager la PR autrement qu'avec <em>Publier sur Discord</em>&nbsp;:",
+      "context": "p"
+    },
+    {
+      "source": "<b>Sensitive content.</b> The PR is for one person specifically. Send the token directly instead.",
+      "translation": "<b>Contenu sensible.</b> La PR est destinée à une seule personne. Envoyez-lui plutôt le token directement.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Rapid iteration.</b> You're sharing 5 PRs in 5 minutes - each post fires a Discord notification. Pick one combined PR at the end of the session instead.",
+      "translation": "<b>Itération rapide.</b> Vous partagez 5 PR en 5 minutes - chaque publication déclenche une notification Discord. Choisissez plutôt une PR combinée à la fin de la session.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Wrong channel.</b> You're testing or experimenting and don't want the experiment archived in the team channel.",
+      "translation": "<b>Mauvais canal.</b> Vous testez ou expérimentez et ne voulez pas que l'essai soit archivé dans le canal de l'équipe.",
+      "context": "li"
+    },
+    {
+      "source": "Discord enforces a server-wide rate limit on webhooks (roughly 30 posts per minute per channel). MidiEditor doesn't queue beyond that; if you hit the limit, the post fails with a 429 and the dialog tells you. The token is still on your clipboard so you can paste it manually somewhere.",
+      "translation": "Discord applique une limite de débit sur les webhooks à l'échelle du serveur (environ 30 publications par minute et par canal). MidiEditor ne met rien en file au-delà&nbsp;; si vous atteignez la limite, la publication échoue avec un 429 et la boîte de dialogue vous l'indique. Le token est toujours dans votre presse-papiers, vous pouvez donc le coller à la main ailleurs.",
+      "context": "p"
+    },
+    {
+      "source": "<b>\"Webhook URL invalid\"</b> - the URL must start with <code>https://discord.com/api/webhooks/&lt;id&gt;/&lt;token&gt;</code>. Common mistake: copying the channel URL instead of the webhook URL. Re-do the Discord-side setup and click the <em>Copy Webhook URL</em> button explicitly.",
+      "translation": "<b>&laquo;&nbsp;URL du webhook non valide&nbsp;&raquo;</b> - l'URL doit commencer par <code>https://discord.com/api/webhooks/&lt;id&gt;/&lt;token&gt;</code>. Erreur courante&nbsp;: copier l'URL du canal au lieu de celle du webhook. Refaites la configuration côté Discord et cliquez explicitement sur le bouton <em>Copier l'URL du webhook</em>.",
+      "context": "li"
+    },
+    {
+      "source": "<b>429 rate limit</b> - Discord rejected the post because you're posting too fast. Wait a minute and try again, or post less frequently.",
+      "translation": "<b>Limite de débit 429</b> - Discord a rejeté la publication parce que vous publiez trop vite. Attendez une minute et réessayez, ou publiez moins souvent.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Token didn't import on the receiver</b> - the recipient copied only part of the message. Make sure they grab the full token including everything between the triple backticks. MidiEditor trims whitespace and backticks automatically, but it can't reconstruct a truncated token.",
+      "translation": "<b>Le token ne s'est pas importé chez le destinataire</b> - le destinataire n'a copié qu'une partie du message. Assurez-vous qu'il prend le token en entier, tout ce qui se trouve entre les triples apostrophes inversées. MidiEditor supprime automatiquement les espaces et les apostrophes inversées, mais il ne peut pas reconstituer un token tronqué.",
+      "context": "li"
+    },
+    {
+      "source": "<b>\"PR is from a different session\"</b> on the receiver - the recipient has a different version of the file open. They need the same source MIDI you started from.",
+      "translation": "<b>&laquo;&nbsp;La PR provient d'une autre session&nbsp;&raquo;</b> chez le destinataire - il a ouvert une autre version du fichier. Il lui faut le même MIDI source que celui dont vous êtes parti.",
+      "context": "li"
+    }
+  ]
+}

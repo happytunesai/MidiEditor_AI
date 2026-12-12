@@ -1,0 +1,401 @@
+{
+  "language": "zh_CN",
+  "page": "collab-wan.html",
+  "segments": [
+    {
+      "source": "WAN Live Session | MidiEditor AI Manual",
+      "translation": "",
+      "context": "title"
+    },
+    {
+      "source": "Real-time MIDI co-editing across the internet. WebRTC + DTLS, Cloudflare Worker rendezvous, 4-character codes, NAT traversal via STUN.",
+      "translation": "",
+      "context": "meta:description"
+    },
+    {
+      "source": "&#x1F310; WAN Live Session",
+      "translation": "",
+      "context": "h1"
+    },
+    {
+      "source": "Same realtime co-editing as <a href=\"collab-lan.html\">LAN Live</a>, but across the internet. WebRTC carries the data with DTLS encryption. A tiny Cloudflare Worker handles the introduction (rendezvous), then the peers talk directly - the Worker never sees your MIDI traffic. Up to 8 joiners per session.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "When you click <em>Start WAN Live Session</em> a mode picker asks <em>Edit</em> (everyone can edit, the behaviour described here) or <em>Show</em> (one peer at a time holds the hat, everyone else watches). See the <a href=\"collab-show-mode.html\">Show Mode page</a> for the hat-passing + follow-the-host details. The <a href=\"collab-chat.html\">in-session chat panel</a> appears in the lower sidebar in both modes.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "A Live Session shares a single document. While one is running, the <a href=\"editor-groups.html\">tabs and editor groups</a> are locked to the session document - any other tabs stay put and reopen for editing the moment the session ends. You can still keep several files open in tabs before you start.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "PC 1 - Host",
+      "translation": "",
+      "context": "div"
+    },
+    {
+      "source": "Edits flow over WebRTC + DTLS",
+      "translation": "",
+      "context": "div"
+    },
+    {
+      "source": "WAN sync",
+      "translation": "",
+      "context": "div"
+    },
+    {
+      "source": "PC 2 - Joiner",
+      "translation": "",
+      "context": "div"
+    },
+    {
+      "source": "Sees host's edits over the internet",
+      "translation": "",
+      "context": "div"
+    },
+    {
+      "source": "Two screen captures from a real WAN session over the internet. Same ~1 s tick rate as LAN, plus the round-trip latency of your link.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Cloudflare<br><small>Worker + KV</small>",
+      "translation": "",
+      "context": "div"
+    },
+    {
+      "source": "<span class=\"phase-label cf\">Phase 1 (orange):</span> Both peers exchange SDPs with Cloudflare in parallel (4-character code, ~5 KB total) - <span class=\"phase-label dtls\">Phase 2 (green/blue):</span> direct DTLS bypasses Cloudflare, MIDI traffic is peer-to-peer",
+      "translation": "",
+      "context": "div"
+    },
+    {
+      "source": "The Cloudflare Worker is just a 5-minute-TTL mailbox - it sees the SDPs but never your MIDI traffic. Want full quota / a custom domain / your own logs? <a href=\"collab-cloudflare.html\"><b>Self-host the Cloudflare rendezvous</b> &rarr;</a>",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "WAN Live is for everyone <em>not</em> on the same LAN: remote bandmate, friend in another city, classroom-from-home. Up to 8 joiners per session (host + 7 others). The same diff/apply pipeline as LAN, so the editing experience is identical - just routed through a Cloudflare Worker for the initial handshake and then peer-to-peer over DTLS-encrypted WebRTC.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "For users on the same network, prefer <a href=\"collab-lan.html\">LAN Live Session</a> - same UX, no internet involved, lowest possible latency.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Host opens a MIDI file, picks <em>Collab &rarr; Start WAN Live Session&hellip;</em>.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "A 4-character code appears. Click <em>Copy invite</em> to grab a paste-ready message.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "Each joiner picks <em>Collab &rarr; Join WAN Live Session&hellip;</em> and types the code.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "~5-10&nbsp;s of ICE / DTLS handshake, then everyone is connected. Status bar shows <code>LIVE [Online] &middot; N peer(s)</code>.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "Connection Test",
+      "translation": "",
+      "context": "h2"
+    },
+    {
+      "source": "Open <em>Settings &rarr; Collaboration &rarr; Test connection</em> before starting a real session. The test runs in three stages:",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "<b>Pre-flight ping</b> - <code>GET /health</code> against your configured rendezvous URL. 5-second timeout. Surfaces unreachable servers / firewall blocks within seconds.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "<b>Rendezvous round-trip</b> - posts a session, receives a code, the in-process &quot;peer&quot; verifies the code, posts an offer, the &quot;host&quot; reads it.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "<b>WebRTC loopback</b> - both transports run inside this same process, do an ICE / DTLS handshake against each other via local host candidates, then send a single ping/pong frame.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "The result is one of four buckets:",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Connection works",
+      "translation": "",
+      "context": "h4"
+    },
+    {
+      "source": "Rendezvous fast, handshake clean. Real WAN sessions will work.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Connection works, slower than expected",
+      "translation": "",
+      "context": "h4"
+    },
+    {
+      "source": "Successful but rendezvous or handshake took longer than 3&nbsp;s. Real sessions still work; consider raising <em>ICE timeout</em> if your network is consistently slow.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Test inconclusive",
+      "translation": "",
+      "context": "h4"
+    },
+    {
+      "source": "Rendezvous worked but the WebRTC loopback didn't. Most often this is NAT hairpinning - some routers don't loop their own public IP back to themselves. <em>Real two-PC sessions usually still work</em>. Verify by hosting on one PC and joining from another.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Connection failed",
+      "translation": "",
+      "context": "h4"
+    },
+    {
+      "source": "Either the rendezvous is unreachable (URL wrong, firewall block, DNS) or the WebRTC stack couldn't bind locally. The dialog includes a specific failure stage and reason - usually the firewall, see <a href=\"#firewall\">below</a>.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "The test is non-destructive and can be re-run any time you change network settings. With Collab disabled, the button stays clickable so you can verify your setup before opting in.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "ICE, STUN, gathering timeout",
+      "translation": "",
+      "context": "h2"
+    },
+    {
+      "source": "WebRTC needs to discover candidate IP/port pairs that two peers can use to reach each other. That's ICE (Interactive Connectivity Establishment), and it relies on a STUN server to learn each peer's public IP. MidiEditor ships with a default list of free public STUN endpoints (Google's). For 95% of home / office connections that's all you need.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "The <em>ICE timeout</em> setting (default 8&nbsp;s) caps how long gathering can take before MidiEditor publishes the SDP with whichever candidates it has. Slow / blocked STUN endpoints can stall gathering otherwise; raising this to 12-15&nbsp;s may help on flaky connections.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "TURN servers (which actually relay traffic when peer-to-peer fails) are <em>not</em> in the bundled list. They cost real bandwidth and we don't pay for one by default. Symmetric NATs (rare on home networks, common on some mobile carriers and VPNs) require a TURN; you can run your own (e.g. Coturn) and add the URL to the rendezvous configuration. See <a href=\"collab-cloudflare.html#turn\">Adding a TURN server</a>.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Auto-reconnect",
+      "translation": "",
+      "context": "h2"
+    },
+    {
+      "source": "When enabled (off by default), a transport failure during a Live Session triggers an automatic re-handshake on the same code, up to <em>Max retry attempts</em> times. Useful for transient flaps - Wi-Fi roam, brief ISP hiccup. Doesn't help when the host restarts and gets a new code; in that case the joiner has to re-enter the new code manually.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "A dropped peer never affects the others - reconnection is per-peer. A failed retry on one joiner doesn't kick everyone else.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Rendezvous",
+      "translation": "",
+      "context": "h2"
+    },
+    {
+      "source": "The Cloudflare Worker is a tiny key-value mailbox. Each session is one short-lived record (5-minute TTL). Joiners post their offer SDPs to the Worker; the host polls a list of pending offers and replies with an answer SDP per joiner. Once both sides have each other's SDP, ICE finds a path between them and DTLS handshakes peer-to-peer - the Worker isn't in the path anymore.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "The default URL ships with the build and is shared across all users. For heavier use, custom domains, or full uptime control, deploy your own - see <a href=\"collab-cloudflare.html\">Self-host the Cloudflare rendezvous</a>. Setup takes about five minutes and the free tier covers ~100k sessions/day.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Recovery scenarios",
+      "translation": "",
+      "context": "h2"
+    },
+    {
+      "source": "<b>Code expired</b> (5-minute TTL) - the rendezvous returns 404 and the join dialog reports &quot;code not found&quot;. Host generates a fresh one.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "<b>Host restarted</b> - the new code is different from the old. Joiner's auto-reconnect tries the old code (because we can't re-prompt the user), fails, and the user has to re-enter the new code manually. A documented asymmetry; the alternative was promiscuous code reuse and we picked safety over convenience.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "<b>NAT changed mid-session</b> (e.g. router rebooted, VPN toggled) - ICE re-gathers candidates and tries to recover. May drop briefly. Auto-reconnect catches this if enabled.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "<b>16 MiB-frame edit</b> - a single sync hunk exceeded the WebRTC max-message-size cap (e.g. inserting hundreds of measures into a dense file in one action). The status bar shows &quot;Live sync paused - last edit was too large to send&quot;. Save and split the change into smaller steps; the status clears on the next normal sync tick.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "\"Connection works in browser but not in MidiEditor\"",
+      "translation": "",
+      "context": "h3"
+    },
+    {
+      "source": "The classic <em>silent firewall block</em>: the rendezvous URL opens fine in a browser (or returns JSON via PowerShell <code>Invoke-WebRequest</code>), but the Connection Test inside MidiEditor times out after 5 s with no specific error. On Windows this almost always means the OS firewall is silently dropping outbound HTTPS from the app without showing the usual <em>\"allow this app to access network\"</em> prompt.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Fix on Windows:",
+      "translation": "",
+      "context": "p>b"
+    },
+    {
+      "source": "Windows Security &rarr; Firewall &amp; network protection &rarr; \"Allow an app through firewall\"",
+      "translation": "",
+      "context": "li>b"
+    },
+    {
+      "source": "Click <em>Change settings</em>, then <em>Allow another app&hellip;</em>",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "Browse to <code>MidiEditorAI.exe</code> (where you installed the app)",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "Add it, then check both <em>Private</em> and <em>Public</em> boxes",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "<b>Fix when third-party antivirus is involved</b> (Bitdefender, Norton, Kaspersky, McAfee, ESET, etc.): each AV has its own \"Application Control\" or firewall list. Add an exception for <code>MidiEditorAI.exe</code> there as well. AV-side blocks often happen <em>without</em> any visible prompt because the AV's \"trusted apps\" filter only allows signed / well-known executables by default.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Future MidiEditor releases may be code-signed, which usually eliminates the silent-block behaviour on Windows. For unsigned development builds, the firewall exception is a one-time setup.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Other common errors",
+      "translation": "",
+      "context": "h3"
+    },
+    {
+      "source": "<b>\"Couldn't reach rendezvous\"</b> / Connection Test reports <em>health failed</em>:",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Open the URL in a browser. JSON response = rendezvous works → likely the firewall block above.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "404 / 5xx in the browser = rendezvous URL is wrong or Worker isn't deployed. Check Settings &rarr; Collaboration &rarr; <em>Rendezvous URL</em> and re-deploy <a href=\"collab-cloudflare.html\">your Worker</a> if you self-host.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "DNS not resolving = corporate / hotel network DNS filter. Try a phone hotspot to confirm.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "<b>\"ICE failed\" / handshake never completes</b>:",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Both sides on symmetric NAT (rare on home networks, common on some mobile carriers / corporate VPNs). Solution: configure a TURN server - see <a href=\"collab-cloudflare.html#turn\">Adding a TURN server</a>.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "One side blocks UDP entirely. Test with phone hotspot to verify.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "Try Connection Test on both ends - if both report \"Inconclusive\", NAT hairpinning is the issue, real two-PC sessions usually still work.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "<b>\"Connected but no edits flow\"</b>:",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Check the <em>review-mode</em> toggle in the Collab menu - if on, incoming hunks queue for manual approval instead of applying.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "The two peers might be on different files / different <em>sessionIds</em>. Open the <em>Collaboration</em> tab on both and confirm the head hash matches.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "Status bar shows <em>\"Live sync paused - last edit was too large\"</em>? Save and split the change - one frame can't exceed 16 MiB.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "<b>\"This code has already been used\"</b> / 409 from rendezvous:",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Security feature - the worker refuses to overwrite an existing joiner-offer slot. This blocks MITM scanners that would race to claim a code's answer slot ahead of a legitimate joiner. The collision is also caught when two joiners pick the same random ID by accident, which is astronomically rare. Solution: the joiner re-runs <em>Join WAN Live Session</em> - a fresh joinerId is generated each time.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "\"Session is full\" / 503 from rendezvous:",
+      "translation": "",
+      "context": "p>b"
+    },
+    {
+      "source": "Soft cap of 8 peers per session. Wait for an existing peer to leave, or start a new session.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "<b>Connection Test \"Inconclusive\"</b>:",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "The <em>in-process</em> WebRTC loopback failed but rendezvous worked. Most common cause: NAT hairpinning - some routers don't loopback their own public IP. Real WAN sessions take a different network path so they usually still work. Verify by hosting on one PC and joining from another.",
+      "translation": "",
+      "context": "li"
+    }
+  ]
+}

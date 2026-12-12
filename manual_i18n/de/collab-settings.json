@@ -1,0 +1,241 @@
+{
+  "language": "de",
+  "page": "collab-settings.html",
+  "segments": [
+    {
+      "source": "Collaboration Settings | MidiEditor AI Manual",
+      "translation": "Einstellungen der Zusammenarbeit | MidiEditor AI Handbuch",
+      "context": "title"
+    },
+    {
+      "source": "Reference for every toggle on the Collaboration settings tab: identity, hosting safety, WAN rendezvous, Discord webhook, logging.",
+      "translation": "Referenz zu jedem Schalter im Einstellungs-Tab Zusammenarbeit: Identität, Host-Sicherheit, WAN-Rendezvous, Discord-Webhook, Logging.",
+      "context": "meta:description"
+    },
+    {
+      "source": "&#x2699;&#xFE0F; Collaboration Settings",
+      "translation": "&#x2699;&#xFE0F; Einstellungen der Zusammenarbeit",
+      "context": "h1"
+    },
+    {
+      "source": "Reference for every toggle on the <em>Edit &rarr; Settings &rarr; Collaboration</em> tab. Defaults are chosen so an unconfigured editor never touches the network: enable Collab on a per-feature basis as needed.",
+      "translation": "Referenz zu jedem Schalter im Tab <em>Bearbeiten &rarr; Einstellungen &rarr; Zusammenarbeit</em>. Die Standardwerte sind so gewählt, dass ein unkonfigurierter Editor nie das Netzwerk berührt: Aktiviere die Zusammenarbeit bei Bedarf Funktion für Funktion.",
+      "context": "p"
+    },
+    {
+      "source": "MidiEditor Settings dialog open on the Collaboration tab",
+      "translation": "Der Einstellungsdialog von MidiEditor, geöffnet auf dem Tab Zusammenarbeit",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "The complete Collaboration tab - identity at the top, then hosting safety, WAN rendezvous, Discord webhook, and logging.",
+      "translation": "Der vollständige Tab Zusammenarbeit - oben die Identität, darunter Host-Sicherheit, WAN-Rendezvous, Discord-Webhook und Logging.",
+      "context": "div"
+    },
+    {
+      "source": "Identity",
+      "translation": "Identität",
+      "context": "h2"
+    },
+    {
+      "source": "Display name",
+      "translation": "Anzeigename",
+      "context": "h4"
+    },
+    {
+      "source": "The name shown to peers in Live sessions and in the History tab. No uniqueness check - pick whatever you want.",
+      "translation": "Der Name, der Teilnehmern in Live-Sitzungen und im Tab Verlauf angezeigt wird. Es gibt keine Prüfung auf Eindeutigkeit - wähle, was du willst.",
+      "context": "p"
+    },
+    {
+      "source": "<b>Default:</b> system username. <b>Storage:</b> local QSettings only.",
+      "translation": "<b>Standard:</b> Systembenutzername. <b>Speicherung:</b> nur lokal in QSettings.",
+      "context": "div"
+    },
+    {
+      "source": "The machine UUID is derived once and stored next to the settings; it's not user-editable (it's there to let multiple PCs with the same display name still get distinct authorship in history).",
+      "translation": "Die Geräte-UUID wird einmal abgeleitet und neben den Einstellungen gespeichert; du kannst sie nicht bearbeiten (sie sorgt dafür, dass mehrere PCs mit demselben Anzeigenamen im Verlauf trotzdem getrennte Urheberschaft haben).",
+      "context": "p"
+    },
+    {
+      "source": "Hosting safety",
+      "translation": "Host-Sicherheit",
+      "context": "h2"
+    },
+    {
+      "source": "Work on a copy when hosting",
+      "translation": "Beim Hosten an einer Kopie arbeiten",
+      "context": "h4"
+    },
+    {
+      "source": "When checked, starting a Live session saves <code>&lt;name&gt;_shared.mid</code> in <code>Documents/MidiEditor_AI/shared</code> and switches the editor to that copy. Your original file stays untouched on disk.",
+      "translation": "Wenn aktiviert, speichert das Starten einer Live-Sitzung eine <code>&lt;name&gt;_shared.mid</code> in <code>Documents/MidiEditor_AI/shared</code> und schaltet den Editor auf diese Kopie um. Deine Originaldatei bleibt auf der Festplatte unberührt.",
+      "context": "p"
+    },
+    {
+      "source": "<b>Default:</b> ON. <b>Recommended:</b> leave it on. Originals are precious; a copy is cheap.",
+      "translation": "<b>Standard:</b> EIN. <b>Empfohlen:</b> eingeschaltet lassen. Originale sind kostbar; eine Kopie ist billig.",
+      "context": "div"
+    },
+    {
+      "source": "A note on non-MIDI source files: when you host on a Guitar Pro (<code>.gp3</code>/<code>.gp4</code>/<code>.gp5</code>/&hellip;), MML, MusicXML, or MuseScore file, the shared copy is written as <code>&lt;name&gt;_shared.mid</code> - MidiEditor's editor works on a MIDI representation internally, and saving to disk always produces MIDI bytes regardless of the source extension. Your original on disk stays in its native format, untouched.",
+      "translation": "Ein Hinweis zu Quelldateien, die keine MIDI sind: Hostest du eine Guitar-Pro-Datei (<code>.gp3</code>/<code>.gp4</code>/<code>.gp5</code>/&hellip;), eine MML-, MusicXML- oder MuseScore-Datei, wird die geteilte Kopie als <code>&lt;name&gt;_shared.mid</code> geschrieben - der Editor von MidiEditor arbeitet intern mit einer MIDI-Darstellung, und das Speichern auf die Festplatte erzeugt unabhängig von der Endung der Quelle immer MIDI-Bytes. Dein Original auf der Festplatte bleibt in seinem ursprünglichen Format und unberührt.",
+      "context": "p"
+    },
+    {
+      "source": "WAN Rendezvous",
+      "translation": "WAN-Rendezvous",
+      "context": "h2"
+    },
+    {
+      "source": "Rendezvous URL",
+      "translation": "Rendezvous-URL",
+      "context": "h4"
+    },
+    {
+      "source": "Where MidiEditor posts the offer SDP and polls for the answer SDP during WAN handshake.",
+      "translation": "Wohin MidiEditor beim WAN-Handshake das Offer-SDP sendet und wo es das Answer-SDP abfragt.",
+      "context": "p"
+    },
+    {
+      "source": "<b>Default:</b> Happy Tunes shared endpoint (rate-limited). <b>Self-host:</b> see <a href=\"collab-cloudflare.html\">the Cloudflare walkthrough</a>.",
+      "translation": "<b>Standard:</b> der gemeinsame Endpunkt von Happy Tunes (mit Ratenbegrenzung). <b>Selbst hosten:</b> siehe <a href=\"collab-cloudflare.html\">die Cloudflare-Anleitung</a>.",
+      "context": "div"
+    },
+    {
+      "source": "Test connection",
+      "translation": "Verbindung testen",
+      "context": "h4"
+    },
+    {
+      "source": "Two-stage diagnostic: pre-flight <code>GET /health</code> against the URL, then an in-process two-transport DTLS handshake (host candidates only, no STUN). Reports a quality grade.",
+      "translation": "Zweistufige Diagnose: erst ein <code>GET /health</code> gegen die URL, dann ein DTLS-Handshake zwischen zwei Transporten im selben Prozess (nur Host-Kandidaten, kein STUN). Meldet eine Qualitätsstufe.",
+      "context": "p"
+    },
+    {
+      "source": "<b>When to run:</b> after changing the URL, when sessions fail to connect.",
+      "translation": "<b>Wann ausführen:</b> nach dem Ändern der URL und wenn Sitzungen keine Verbindung aufbauen.",
+      "context": "div"
+    },
+    {
+      "source": "Connection Test in action - pre-flight <code>/health</code>, rendezvous round-trip, DTLS loopback, quality grade reported. The full sequence runs in under 6 seconds when the network is healthy.",
+      "translation": "Der Verbindungstest in Aktion - <code>/health</code> vorab, Rendezvous-Rundlauf, DTLS-Loopback, Meldung der Qualitätsstufe. Die gesamte Abfolge läuft bei gesundem Netzwerk in unter 6 Sekunden durch.",
+      "context": "div"
+    },
+    {
+      "source": "ICE gathering timeout",
+      "translation": "ICE-Timeout",
+      "context": "h4"
+    },
+    {
+      "source": "Max wait for STUN to finish gathering candidates before the SDP is published anyway.",
+      "translation": "Maximale Wartezeit, bis STUN das Sammeln der Kandidaten abgeschlossen hat; danach wird das SDP trotzdem veröffentlicht.",
+      "context": "p"
+    },
+    {
+      "source": "<b>Default:</b> 8&nbsp;000 ms. <b>Raise if:</b> your STUN endpoint is slow / far.",
+      "translation": "<b>Standard:</b> 8&nbsp;000 ms. <b>Erhöhen, wenn:</b> dein STUN-Endpunkt langsam oder weit entfernt ist.",
+      "context": "div"
+    },
+    {
+      "source": "Auto-reconnect on transport failure",
+      "translation": "Bei Transportfehler automatisch neu verbinden",
+      "context": "h4"
+    },
+    {
+      "source": "When checked, a Live session that loses its WebRTC channel will restart the rendezvous flow with the same code, up to <em>Max retry attempts</em> times. Each peer's reconnect is independent - one joiner's failed retry doesn't kick the others.",
+      "translation": "Wenn aktiviert, startet eine Live-Sitzung, die ihren WebRTC-Kanal verliert, den Rendezvous-Ablauf mit demselben Code neu, bis zu <em>Max. Wiederholungsversuche</em> Mal. Das Neuverbinden jedes Teilnehmers ist unabhängig - ein gescheiterter Versuch bei einem Beitretenden wirft die anderen nicht raus.",
+      "context": "p"
+    },
+    {
+      "source": "<b>Default:</b> OFF. <b>Caveat:</b> won't recover when the host restarts and gets a new code; in that case the joiner has to enter the new code manually.",
+      "translation": "<b>Standard:</b> AUS. <b>Einschränkung:</b> hilft nicht, wenn der Host neu startet und einen neuen Code bekommt; dann muss der Beitretende den neuen Code von Hand eingeben.",
+      "context": "div"
+    },
+    {
+      "source": "Max retry attempts",
+      "translation": "Max. Wiederholungsversuche",
+      "context": "h4"
+    },
+    {
+      "source": "How many auto-reconnect tries before MidiEditor gives up and leaves the session. Each retry waits ~2 seconds before the next attempt.",
+      "translation": "Wie viele automatische Neuverbindungsversuche, bevor MidiEditor aufgibt und die Sitzung verlässt. Vor jedem weiteren Versuch wartet es ~2 Sekunden.",
+      "context": "p"
+    },
+    {
+      "source": "Default:",
+      "translation": "Standard:",
+      "context": "div>b"
+    },
+    {
+      "source": "Range:",
+      "translation": "Bereich:",
+      "context": "div>b"
+    },
+    {
+      "source": "Discord webhook",
+      "translation": "Discord-Webhook",
+      "context": "h2"
+    },
+    {
+      "source": "Webhook URL",
+      "translation": "Webhook-URL",
+      "context": "h4"
+    },
+    {
+      "source": "Discord webhook URL. When non-empty, <em>Create PR</em> posts an embed + smart-paste token to the channel attached to this webhook.",
+      "translation": "Die Webhook-URL von Discord. Wenn sie nicht leer ist, postet <em>PR erstellen</em> ein Embed + Smart-Paste-Token in den Kanal, der zu diesem Webhook gehört.",
+      "context": "p"
+    },
+    {
+      "source": "<b>Default:</b> empty (= no posting). <b>Format:</b> <code>https://discord.com/api/webhooks/&lt;id&gt;/&lt;token&gt;</code>.",
+      "translation": "<b>Standard:</b> leer (= kein Posten). <b>Format:</b> <code>https://discord.com/api/webhooks/&lt;id&gt;/&lt;token&gt;</code>.",
+      "context": "div",
+      "hints": {
+        "Format:": [
+          "Format:"
+        ]
+      }
+    },
+    {
+      "source": "Even with a URL set, posting is never automatic: each <em>Create PR</em> dialog only sends to the channel when you click <em>Post to Discord</em>, so a private one-off simply isn't posted. Creating the webhook URL itself is done in Discord (Channel Settings -> Integrations -> Webhooks); MidiEditor just needs the resulting URL pasted into the field above. Each post is an embed carrying the same smart-paste token as <a href=\"collab-pr.html\">Async PR</a>, with the PR bundle attached.",
+      "translation": "Auch mit gesetzter URL wird nie automatisch gepostet: Jeder Dialog <em>PR erstellen</em> sendet nur dann in den Kanal, wenn du auf <em>An Discord senden</em> klickst, sodass ein privater Einzelfall einfach nicht gepostet wird. Die Webhook-URL selbst legst du in Discord an (Kanaleinstellungen -> Integrationen -> Webhooks); MidiEditor braucht nur die entstandene URL, die du in das Feld oben einfügst. Jeder Post ist ein Embed mit demselben Smart-Paste-Token wie bei <a href=\"collab-pr.html\">Async PR</a>, mit angehängtem PR-Bundle.",
+      "context": "p"
+    },
+    {
+      "source": "Verbose collab logging",
+      "translation": "Ausführliches Logging der Zusammenarbeit",
+      "context": "h4"
+    },
+    {
+      "source": "Promotes the <code>midieditor.collab.*</code> log categories to debug-level. Shows every wire frame, ICE candidate, and snapshot diff. Big output - only enable when troubleshooting.",
+      "translation": "Hebt die Log-Kategorien <code>midieditor.collab.*</code> auf Debug-Ebene. Zeigt jeden Wire-Frame, jeden ICE-Kandidaten und jeden Snapshot-Diff. Sehr viel Ausgabe - nur zur Fehlersuche aktivieren.",
+      "context": "p"
+    },
+    {
+      "source": "<b>Default:</b> OFF. <b>Log location:</b> see button below.",
+      "translation": "<b>Standard:</b> AUS. <b>Speicherort des Logs:</b> siehe Schaltfläche unten.",
+      "context": "div"
+    },
+    {
+      "source": "Open log file",
+      "translation": "Logdatei öffnen",
+      "context": "h4"
+    },
+    {
+      "source": "Reveals the active <code>midieditor_ai.log</code> in your file manager. The log lives next to the <code>MidiEditorAI.exe</code>.",
+      "translation": "Zeigt die aktive <code>midieditor_ai.log</code> in deinem Dateimanager. Das Log liegt neben der <code>MidiEditorAI.exe</code>.",
+      "context": "p"
+    },
+    {
+      "source": "<b>Rotation:</b> 10 MB cap, with three numbered backups (<code>.log.1</code> / <code>.2</code> / <code>.3</code>). 40 MB total disk budget, oldest dropped first.",
+      "translation": "<b>Rotation:</b> Obergrenze von 10 MB, mit drei nummerierten Sicherungen (<code>.log.1</code> / <code>.2</code> / <code>.3</code>). Insgesamt 40 MB Plattenbudget, das Älteste fällt zuerst weg.",
+      "context": "div"
+    },
+    {
+      "source": "For the general <em>Logging</em> settings (level, file path, rotation, per-category overrides), open the <em>Logging</em> tab in Settings - or read the dedicated <a href=\"logging.html\"><b>Logging manual page</b></a> which walks through each level with sample output, size estimates, and when to attach a log to an issue. The Verbose-collab-logging checkbox here is just an overlay on top of whatever level you've picked there.",
+      "translation": "Für die allgemeinen <em>Logging</em>-Einstellungen (Stufe, Dateipfad, Rotation, Überschreibungen pro Kategorie) öffne in den Einstellungen den Tab <em>Logging</em> - oder lies die eigene <a href=\"logging.html\"><b>Handbuchseite zu Logging</b></a>, die jede Stufe mit Beispielausgabe, Größenschätzung und dem Hinweis durchgeht, wann du ein Log an ein Issue anhängen solltest. Das Kontrollkästchen für das ausführliche Logging der Zusammenarbeit liegt hier nur als Überlagerung über der Stufe, die du dort gewählt hast.",
+      "context": "p"
+    }
+  ]
+}

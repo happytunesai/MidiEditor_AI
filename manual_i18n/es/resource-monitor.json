@@ -1,0 +1,244 @@
+{
+  "language": "es",
+  "page": "resource-monitor.html",
+  "segments": [
+    {
+      "source": "Monitor | MidiEditor AI Manual",
+      "translation": "Monitor | Manual de MidiEditor AI",
+      "context": "title"
+    },
+    {
+      "source": "&#x1F4C8; Monitor",
+      "translation": "&#x1F4C8; Monitor",
+      "context": "h1"
+    },
+    {
+      "source": "The <b>Monitor</b> tab is a task manager for local models. It shows what the models that run on this PC use of the processor, the memory and the graphics card, and which model servers are running.",
+      "translation": "La pestaña <b>Monitor</b> es un administrador de tareas para los modelos locales. Muestra lo que usan del procesador, la memoria y la tarjeta gráfica los modelos que se ejecutan en este PC, y qué servidores de modelos están en marcha.",
+      "context": "p",
+      "hints": {
+        "Monitor": [
+          "Monitor"
+        ]
+      }
+    },
+    {
+      "source": "&#x1F4A1; <b>Find it in:</b> the tab <b>Monitor</b> of the MidiPilot dock. It updates every second while the tab is shown and pauses when another tab is in front, the dock is closed or the window is minimized.",
+      "translation": "&#x1F4A1; <b>Dónde encontrarlo:</b> la pestaña <b>Monitor</b> del panel de MidiPilot. Se actualiza cada segundo mientras la pestaña está visible y se detiene cuando otra pestaña está delante, el panel está cerrado o la ventana está minimizada.",
+      "context": "p",
+      "hints": {
+        "Monitor": [
+          "Monitor"
+        ]
+      }
+    },
+    {
+      "source": "The Monitor tab while MuScriptor transcribes on the graphics card: processor, memory, graphics card and video memory graphs with the graphics card load rising at the right, the model servers, and video memory by process",
+      "translation": "La pestaña Monitor mientras MuScriptor transcribe en la tarjeta gráfica: gráficos de procesador, memoria, tarjeta gráfica y memoria de vídeo con la carga de la tarjeta gráfica subiendo a la derecha, los servidores de modelos y la memoria de vídeo por proceso",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "During a transcription on the graphics card - its load rises at the right. The names of other programs are blurred in this picture.",
+      "translation": "Durante una transcripción en la tarjeta gráfica - su carga sube a la derecha. Los nombres de otros programas aparecen difuminados en esta imagen.",
+      "context": "p"
+    },
+    {
+      "source": "The graphs",
+      "translation": "Los gráficos",
+      "context": "h2"
+    },
+    {
+      "source": "Each graph shows the last two minutes. The light area is the whole machine, the strong area is the share of the local models: the model servers on this PC, and the editor itself while one of the models that run inside it is loaded or running. After a pause of more than a few seconds the graphs start anew, so the curve is always one unbroken stretch of time.",
+      "translation": "Cada gráfico muestra los últimos dos minutos. El área clara es toda la máquina, el área intensa es la parte de los modelos locales: los servidores de modelos en este PC, y el propio editor mientras uno de los modelos que se ejecutan dentro de él está cargado o en marcha. Tras una pausa de más de unos segundos, los gráficos empiezan de nuevo, de modo que la curva es siempre un tramo de tiempo ininterrumpido.",
+      "context": "p"
+    },
+    {
+      "source": "Graph",
+      "translation": "Gráfico",
+      "context": "th"
+    },
+    {
+      "source": "What it shows",
+      "translation": "Qué muestra",
+      "context": "th"
+    },
+    {
+      "source": "CPU",
+      "translation": "CPU",
+      "context": "td>b",
+      "hints": {
+        "CPU": [
+          "CPU"
+        ]
+      }
+    },
+    {
+      "source": "Processor load",
+      "translation": "Carga del procesador",
+      "context": "td"
+    },
+    {
+      "source": "Memory",
+      "translation": "Memoria",
+      "context": "td>b",
+      "hints": {
+        "Memory": [
+          "Memoria"
+        ]
+      }
+    },
+    {
+      "source": "Main memory in use",
+      "translation": "Memoria principal en uso",
+      "context": "td"
+    },
+    {
+      "source": "GPU",
+      "translation": "GPU",
+      "context": "td>b",
+      "hints": {
+        "GPU": [
+          "GPU"
+        ]
+      }
+    },
+    {
+      "source": "The busiest engine of the graphics card, counted the way the Windows Task Manager counts it. Depending on the driver, the models' work shows up as \"3D\", \"Compute\" or \"CUDA\".",
+      "translation": "El motor más ocupado de la tarjeta gráfica, contado como lo cuenta el Administrador de tareas de Windows. Según el controlador, el trabajo de los modelos aparece como “3D”, “Compute” o “CUDA”.",
+      "context": "td"
+    },
+    {
+      "source": "Dedicated GPU memory",
+      "translation": "Memoria de GPU dedicada",
+      "context": "td>b",
+      "hints": {
+        "Dedicated GPU memory": [
+          "Memoria de GPU dedicada"
+        ]
+      }
+    },
+    {
+      "source": "Video memory on the graphics card. A model that fits in here runs at full speed.",
+      "translation": "Memoria de vídeo de la tarjeta gráfica. Un modelo que cabe aquí se ejecuta a toda velocidad.",
+      "context": "td"
+    },
+    {
+      "source": "Shared GPU memory",
+      "translation": "Memoria de GPU compartida",
+      "context": "td>b",
+      "hints": {
+        "Shared GPU memory": [
+          "Memoria de GPU compartida"
+        ]
+      }
+    },
+    {
+      "source": "System memory the graphics card borrows when its own memory is full. A model that spills into it runs much slower.",
+      "translation": "Memoria del sistema que la tarjeta gráfica toma prestada cuando se llena la suya. Un modelo que se desborda hacia ella se ejecuta mucho más despacio.",
+      "context": "td"
+    },
+    {
+      "source": "The tab also names the graphics card and its video memory. On a PC with more than one graphics card the GPU graphs show the card that holds most of the models' video memory - the card the models on this PC run on - and the other cards are named next to it.",
+      "translation": "La pestaña también nombra la tarjeta gráfica y su memoria de vídeo. En un PC con más de una tarjeta gráfica, los gráficos de GPU muestran la tarjeta que contiene la mayor parte de la memoria de vídeo de los modelos - la tarjeta en la que se ejecutan los modelos en este PC - y las demás tarjetas se nombran junto a ella.",
+      "context": "p"
+    },
+    {
+      "source": "Model servers",
+      "translation": "Servidores de modelos",
+      "context": "h2"
+    },
+    {
+      "source": "The list under the graphs names where each kind of model runs and what it uses:",
+      "translation": "La lista bajo los gráficos nombra dónde se ejecuta cada tipo de modelo y qué usa:",
+      "context": "p"
+    },
+    {
+      "source": "<b>Inside the editor</b> - the models that run in the editor itself: the models marked <i>(native)</i> in MidiCreator and Song Plan, and the transcriber. While one of them is loaded or running, the entry says what it does and shows the editor's processor, memory, video memory and GPU share.",
+      "translation": "<b>Dentro del editor</b> - los modelos que se ejecutan en el propio editor: los modelos marcados con <i>(nativo)</i> en MidiCreator y Song Plan, y el transcriptor. Mientras uno de ellos está cargado o en marcha, la entrada dice qué hace y muestra el procesador, la memoria, la memoria de vídeo y la parte de GPU del editor.",
+      "context": "li",
+      "hints": {
+        "Inside the editor": [
+          "Dentro del editor"
+        ]
+      }
+    },
+    {
+      "source": "<b>midi-composer</b> and <b>Orpheus</b> - where their Space models run: the Hugging Face Space, a server on another machine, or a local copy on this PC, with the address. A server addressed by this PC's own network address or name counts as a local copy. A local copy that is running but not in use is listed with the setting that would switch to it.",
+      "translation": "<b>midi-composer</b> y <b>Orpheus</b> - dónde se ejecutan sus modelos de Space: el Space de Hugging Face, un servidor en otra máquina o una copia local en este PC, con la dirección. Un servidor al que se accede por la dirección de red o el nombre de este mismo PC cuenta como copia local. Una copia local que está en marcha pero no se usa aparece con el ajuste que cambiaría a ella.",
+      "context": "li",
+      "hints": {
+        "midi-composer": [
+          "midi-composer"
+        ],
+        "Orpheus": [
+          "Orpheus"
+        ]
+      }
+    },
+    {
+      "source": "<b>MidiPilot</b> - the connection the chat uses: a remote service, or a local one such as Ollama with the models it has loaded and how much of each runs on the graphics card.",
+      "translation": "<b>MidiPilot</b> - la conexión que usa el chat: un servicio remoto, o uno local como Ollama con los modelos que ha cargado y cuánto de cada uno se ejecuta en la tarjeta gráfica.",
+      "context": "li",
+      "hints": {
+        "MidiPilot": [
+          "MidiPilot"
+        ]
+      }
+    },
+    {
+      "source": "For a server on this PC the entry shows its process with CPU, memory, video memory and GPU share.",
+      "translation": "Para un servidor en este PC, la entrada muestra su proceso con CPU, memoria, memoria de vídeo y parte de GPU.",
+      "context": "p"
+    },
+    {
+      "source": "Free Model Memory",
+      "translation": "Liberar memoria de modelos",
+      "context": "h2"
+    },
+    {
+      "source": "The models of <a href=\"midicreator.html\">MidiCreator</a> and <a href=\"song-plan.html\">Song Plan</a> that run inside the editor stay loaded after a run, so the next one starts at once. <b>Free Model Memory</b> lets go of them - the main memory and the graphics card's. The next run loads the model again. The button is available while a model is loaded.",
+      "translation": "Los modelos de <a href=\"midicreator.html\">MidiCreator</a> y <a href=\"song-plan.html\">Song Plan</a> que se ejecutan dentro del editor permanecen cargados después de una ejecución, de modo que la siguiente empieza de inmediato. <b>Liberar memoria de modelos</b> los suelta - la memoria principal y la de la tarjeta gráfica. La siguiente ejecución vuelve a cargar el modelo. El botón está disponible mientras hay un modelo cargado.",
+      "context": "p",
+      "hints": {
+        "Free Model Memory": [
+          "Liberar memoria de modelos"
+        ]
+      }
+    },
+    {
+      "source": "A generation that is running keeps its model until it ends. A small part of the graphics card's memory stays reserved by the driver until the editor is closed. The transcriber gives its memory back after every transcription by itself.",
+      "translation": "Una generación en marcha conserva su modelo hasta que termina. Una pequeña parte de la memoria de la tarjeta gráfica permanece reservada por el controlador hasta que se cierra el editor. El transcriptor devuelve su memoria por sí solo después de cada transcripción.",
+      "context": "p"
+    },
+    {
+      "source": "Video memory by process",
+      "translation": "Memoria de vídeo por proceso",
+      "context": "h2"
+    },
+    {
+      "source": "The last list names the processes that hold video memory and how much each one has, on all graphics cards together. It answers the question a slow model raises first: what else is sitting on the graphics card. The editor window the tab belongs to is marked <i>this window</i>. Another MidiEditor AI window is marked as such: its models are freed with <b>Free Model Memory</b> in its own Monitor tab.",
+      "translation": "La última lista nombra los procesos que retienen memoria de vídeo y cuánta tiene cada uno, en todas las tarjetas gráficas juntas. Responde a la pregunta que plantea primero un modelo lento: qué más está ocupando la tarjeta gráfica. La ventana del editor a la que pertenece la pestaña se marca como <i>esta ventana</i>. Otra ventana de MidiEditor AI se marca como tal: sus modelos se liberan con <b>Liberar memoria de modelos</b> en su propia pestaña Monitor.",
+      "context": "p",
+      "hints": {
+        "Free Model Memory": [
+          "Liberar memoria de modelos"
+        ]
+      }
+    },
+    {
+      "source": "<a href=\"native-models.html#gpu\">Models on This PC</a> - the graphics card and what it needs.",
+      "translation": "<a href=\"native-models.html#gpu\">Modelos en este PC</a> - la tarjeta gráfica y lo que necesita.",
+      "context": "li"
+    },
+    {
+      "source": "<a href=\"midipilot-settings.html#midi-models\">MIDI Models settings</a> - choosing between the Space and a local server.",
+      "translation": "<a href=\"midipilot-settings.html#midi-models\">Configuración de modelos MIDI</a> - elegir entre el Space y un servidor local.",
+      "context": "li"
+    },
+    {
+      "source": "<a href=\"midipilot-settings.html\">MidiPilot Settings and Providers</a> - local providers such as Ollama.",
+      "translation": "<a href=\"midipilot-settings.html\">MidiPilot: configuración y proveedores</a> - proveedores locales como Ollama.",
+      "context": "li"
+    }
+  ]
+}

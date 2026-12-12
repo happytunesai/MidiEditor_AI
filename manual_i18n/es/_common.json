@@ -1,0 +1,771 @@
+{
+  "language": "es",
+  "page": "_common",
+  "segments": [
+    {
+      "source": "This page is an automatic translation. The <a>English page</a> is the reference.",
+      "translation": "Esta página es una traducción automática. La <a>página en inglés</a> es la referencia.",
+      "context": "notice at the top of every generated page"
+    },
+    {
+      "source": "Main navigation",
+      "translation": "Navegación principal",
+      "context": "attr:aria-label nav"
+    },
+    {
+      "source": "MidiEditor AI",
+      "translation": "MidiEditor AI",
+      "context": "attr:alt img, attr:aria-label pre, button, td>b"
+    },
+    {
+      "source": "Toggle menu",
+      "translation": "Mostrar u ocultar el menú",
+      "context": "attr:aria-label button"
+    },
+    {
+      "source": "Features",
+      "translation": "Funciones",
+      "context": "li>a"
+    },
+    {
+      "source": "Showcase",
+      "translation": "Galería",
+      "context": "li>a"
+    },
+    {
+      "source": "Docs &#x25BE;",
+      "translation": "Documentación &#x25BE;",
+      "context": "li>span"
+    },
+    {
+      "source": "Manual Overview",
+      "translation": "Resumen del manual",
+      "context": "div>a"
+    },
+    {
+      "source": "MidiPilot AI",
+      "translation": "MidiPilot AI",
+      "context": "div>a"
+    },
+    {
+      "source": "Prompt Examples",
+      "translation": "Ejemplos de prompts",
+      "context": "div>a, h3, h1, js:navigation.js"
+    },
+    {
+      "source": "FFXIV Channel Fixer",
+      "translation": "Corrector de canales de FFXIV",
+      "context": "div>a, attr:aria-label video, attr:alt img, js:navigation.js"
+    },
+    {
+      "source": "Check FFXIV Playability",
+      "translation": "Comprobar interpretación en FFXIV",
+      "context": "div>a, attr:alt img, h3, h1"
+    },
+    {
+      "source": "FFXIV Drum Split",
+      "translation": "División de batería de FFXIV",
+      "context": "div>a, attr:alt img, h3, h1, attr:aria-label video, js:navigation.js"
+    },
+    {
+      "source": "FFXIV Voice Limiter",
+      "translation": "Limitador de voces de FFXIV",
+      "context": "div>a, h3, attr:aria-label video, attr:alt img, li>a"
+    },
+    {
+      "source": "Auto-Fit Voice Load",
+      "translation": "Carga de voces de Auto-Fit",
+      "context": "div>a, h3, li>a, js:navigation.js"
+    },
+    {
+      "source": "Convert Tempo",
+      "translation": "Convertir tempo",
+      "context": "div>a"
+    },
+    {
+      "source": "Supported Files",
+      "translation": "Archivos compatibles",
+      "context": "div>a, h3, js:navigation.js"
+    },
+    {
+      "source": "Themes &amp; Appearance",
+      "translation": "Temas y apariencia",
+      "context": "div>a, h3"
+    },
+    {
+      "source": "Lyric Editor",
+      "translation": "Editor de letras",
+      "context": "div>a, js:navigation.js"
+    },
+    {
+      "source": "SoundFonts &amp; FluidSynth",
+      "translation": "SoundFonts y FluidSynth",
+      "context": "div>a, h3, h2"
+    },
+    {
+      "source": "Keyboard Shortcuts",
+      "translation": "Atajos de teclado",
+      "context": "div>a, h3, h2, js:navigation.js"
+    },
+    {
+      "source": "MCP Server",
+      "translation": "Servidor MCP",
+      "context": "div>a, h3, li>a, js:navigation.js"
+    },
+    {
+      "source": "Setup &amp; Installation",
+      "translation": "Configuración e instalación",
+      "context": "div>a, h3"
+    },
+    {
+      "source": "Changelog",
+      "translation": "Registro de cambios",
+      "context": "li>a, div>a"
+    },
+    {
+      "source": "GitHub &#x2197;",
+      "translation": "GitHub &#x2197;",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x2B07; Download",
+      "translation": "&#x2B07; Descargar",
+      "context": "li>a, div>a, h2"
+    },
+    {
+      "source": "Skip to main content",
+      "translation": "Saltar al contenido principal",
+      "context": "body>a"
+    },
+    {
+      "source": "Option",
+      "translation": "Opción",
+      "context": "th"
+    },
+    {
+      "source": "What it does",
+      "translation": "Qué hace",
+      "context": "th"
+    },
+    {
+      "source": "Tips",
+      "translation": "Consejos",
+      "context": "h2, h3"
+    },
+    {
+      "source": "Related",
+      "translation": "Relacionado",
+      "context": "h2"
+    },
+    {
+      "source": "GitHub Repo",
+      "translation": "Repositorio de GitHub",
+      "context": "div>a"
+    },
+    {
+      "source": "Hugging Face &#x1F917;",
+      "translation": "Hugging Face &#x1F917;",
+      "context": "div>a"
+    },
+    {
+      "source": "All Projects",
+      "translation": "Todos los proyectos",
+      "context": "div>a"
+    },
+    {
+      "source": "Documentation",
+      "translation": "Documentación",
+      "context": "div>a"
+    },
+    {
+      "source": "Issues",
+      "translation": "Incidencias",
+      "context": "div>a"
+    },
+    {
+      "source": "MidiPilot",
+      "translation": "MidiPilot",
+      "context": "div>a, h3, js:navigation.js"
+    },
+    {
+      "source": "Happy Tunes &#x1F3B6;",
+      "translation": "Happy Tunes &#x1F3B6;",
+      "context": "div>a"
+    },
+    {
+      "source": "MidiEditor AI &copy; 2026 &middot; <a href=\"https://github.com/happytunesai/MidiEditor_AI/blob/main/LICENSE\">License</a> &middot; Made with &#x266A; + &#x1F916; &middot; A <a href=\"https://www.happytunes.de\" target=\"_blank\" rel=\"noopener noreferrer\">Happy Tunes</a> project",
+      "translation": "MidiEditor AI &copy; 2026 &middot; <a href=\"https://github.com/happytunesai/MidiEditor_AI/blob/main/LICENSE\">Licencia</a> &middot; Hecho con &#x266A; + &#x1F916; &middot; Un proyecto de <a href=\"https://www.happytunes.de\" target=\"_blank\" rel=\"noopener noreferrer\">Happy Tunes</a>",
+      "context": "p"
+    },
+    {
+      "source": "Back to top",
+      "translation": "Volver arriba",
+      "context": "attr:title button"
+    },
+    {
+      "source": "Collaboration",
+      "translation": "Colaboración",
+      "context": "div>a, js:navigation.js"
+    },
+    {
+      "source": "&nbsp;&nbsp;&middot; Show Mode",
+      "translation": "&nbsp;&nbsp;&middot; Modo de presentación",
+      "context": "div>a"
+    },
+    {
+      "source": "&nbsp;&nbsp;&middot; In-session Chat",
+      "translation": "&nbsp;&nbsp;&middot; Chat de la sesión",
+      "context": "div>a"
+    },
+    {
+      "source": "&larr; Collaboration overview",
+      "translation": "&larr; Resumen de colaboración",
+      "context": "p>a"
+    },
+    {
+      "source": "Where to find it",
+      "translation": "Dónde encontrarlo",
+      "context": "h2, h4"
+    },
+    {
+      "source": "Limit",
+      "translation": "Límite",
+      "context": "th"
+    },
+    {
+      "source": "Value",
+      "translation": "Valor",
+      "context": "th"
+    },
+    {
+      "source": "None",
+      "translation": "Ninguno",
+      "context": "td, td>span"
+    },
+    {
+      "source": "See also",
+      "translation": "Consulta también",
+      "context": "h2"
+    },
+    {
+      "source": "MidiEditor AI &copy; 2026 &middot; <a href=\"https://github.com/happytunesai/MidiEditor_AI/blob/main/LICENSE\">License</a>",
+      "translation": "MidiEditor AI &copy; 2026 &middot; <a href=\"https://github.com/happytunesai/MidiEditor_AI/blob/main/LICENSE\">Licencia</a>",
+      "context": "p"
+    },
+    {
+      "source": "Scroll to top",
+      "translation": "Ir al principio",
+      "context": "attr:aria-label button, js:lightbox.js"
+    },
+    {
+      "source": "PC 1<br><small>Host</small>",
+      "translation": "PC 1<br><small>Anfitrión</small>",
+      "context": "div"
+    },
+    {
+      "source": "PC 2<br><small>Joiner</small>",
+      "translation": "PC 2<br><small>Invitado</small>",
+      "context": "div"
+    },
+    {
+      "source": "Troubleshooting",
+      "translation": "Solución de problemas",
+      "context": "h2"
+    },
+    {
+      "source": "When to use it",
+      "translation": "Cuándo usarlo",
+      "context": "h2"
+    },
+    {
+      "source": "Quick start",
+      "translation": "Inicio rápido",
+      "context": "h2"
+    },
+    {
+      "source": "Logging",
+      "translation": "Registro",
+      "context": "h2, h3, div>a, js:navigation.js"
+    },
+    {
+      "source": "Feature",
+      "translation": "Función",
+      "context": "th"
+    },
+    {
+      "source": "Editor &amp; Components",
+      "translation": "Editor y componentes",
+      "context": "div>a, h3"
+    },
+    {
+      "source": "Playback",
+      "translation": "Reproducción",
+      "context": "div>a, li>a>span, h3, js:navigation.js"
+    },
+    {
+      "source": "OpenAI",
+      "translation": "OpenAI",
+      "context": "div>span, td>b",
+      "hints": {
+        "OpenAI": [
+          "OpenAI"
+        ]
+      }
+    },
+    {
+      "source": "Fix X|V Channels",
+      "translation": "Corregir canales X|V",
+      "context": "h3, h2, li>a"
+    },
+    {
+      "source": "&#x1F4A1; Tips",
+      "translation": "&#x1F4A1; Consejos",
+      "context": "li>a, h3, h2"
+    },
+    {
+      "source": "Tempo",
+      "translation": "Tempo",
+      "context": "attr:alt img, td>b",
+      "hints": {
+        "Tempo": [
+          "Tempo"
+        ]
+      }
+    },
+    {
+      "source": "Convert Tempo, Preserve Duration",
+      "translation": "Convertir tempo conservando la duración",
+      "context": "h3, li>a, h1"
+    },
+    {
+      "source": "Audio Export",
+      "translation": "Exportar audio",
+      "context": "h3, h2"
+    },
+    {
+      "source": "Split Channels to Tracks",
+      "translation": "Dividir canales en pistas",
+      "context": "h3, td, h1"
+    },
+    {
+      "source": "Commodore 64 / SID",
+      "translation": "Commodore 64 / SID",
+      "context": "h3, td>b>a, js:navigation.js",
+      "hints": {
+        "Commodore 64 / SID": [
+          "Commodore 64 / SID"
+        ]
+      }
+    },
+    {
+      "source": "Tabs &amp; Editor Groups",
+      "translation": "Pestañas y grupos de editores",
+      "context": "h3, h2"
+    },
+    {
+      "source": "Playback &amp; Recording",
+      "translation": "Reproducción y grabación",
+      "context": "h3, h2"
+    },
+    {
+      "source": "Setting",
+      "translation": "Configuración",
+      "context": "th"
+    },
+    {
+      "source": "Description",
+      "translation": "Descripción",
+      "context": "th"
+    },
+    {
+      "source": "Format",
+      "translation": "Formato",
+      "context": "td>b, th",
+      "hints": {
+        "Format": [
+          "Formato"
+        ]
+      }
+    },
+    {
+      "source": "Range",
+      "translation": "Rango",
+      "context": "td>b",
+      "hints": {
+        "Range": [
+          "Rango"
+        ]
+      }
+    },
+    {
+      "source": "Button",
+      "translation": "Botón",
+      "context": "th"
+    },
+    {
+      "source": "Action",
+      "translation": "Acción",
+      "context": "th"
+    },
+    {
+      "source": "Type",
+      "translation": "Tipo",
+      "context": "th"
+    },
+    {
+      "source": "Best For",
+      "translation": "Ideal para",
+      "context": "th"
+    },
+    {
+      "source": "Shortcut",
+      "translation": "Atajo",
+      "context": "th"
+    },
+    {
+      "source": "How",
+      "translation": "Cómo",
+      "context": "th"
+    },
+    {
+      "source": "How It Works",
+      "translation": "Cómo funciona",
+      "context": "h2, h4, h3"
+    },
+    {
+      "source": "Mode",
+      "translation": "Modo",
+      "context": "th"
+    },
+    {
+      "source": "Snare Drum",
+      "translation": "Caja",
+      "context": "td, td>b"
+    },
+    {
+      "source": "Bass Drum",
+      "translation": "Bombo",
+      "context": "td, td>b"
+    },
+    {
+      "source": "Cymbal",
+      "translation": "Platillo",
+      "context": "td, td>b"
+    },
+    {
+      "source": "Bongo",
+      "translation": "Bongó",
+      "context": "td, td>b"
+    },
+    {
+      "source": "Undo",
+      "translation": "Deshacer",
+      "context": "h2, td>b, td",
+      "hints": {
+        "Undo": [
+          "Deshacer"
+        ]
+      }
+    },
+    {
+      "source": "Channels",
+      "translation": "Canales",
+      "context": "td>b, div>span",
+      "hints": {
+        "Channels": [
+          "Canales"
+        ]
+      }
+    },
+    {
+      "source": "FFXIV Bard Mode",
+      "translation": "Modo bardo de FFXIV",
+      "context": "td, h2, li>a"
+    },
+    {
+      "source": "Notes",
+      "translation": "Notas",
+      "context": "th"
+    },
+    {
+      "source": "&#x1F50A; Listen",
+      "translation": "&#x1F50A; Escuchar",
+      "context": "div"
+    },
+    {
+      "source": "Download MIDI",
+      "translation": "Descargar MIDI",
+      "context": "div>a"
+    },
+    {
+      "source": "What it is, and where to find it",
+      "translation": "Qué es y dónde encontrarlo",
+      "context": "h2"
+    },
+    {
+      "source": "&nbsp;&nbsp;&middot; Modes &amp; Conversations",
+      "translation": "&nbsp;&nbsp;&middot; Modos y conversaciones",
+      "context": "div>a"
+    },
+    {
+      "source": "&nbsp;&nbsp;&middot; MidiPilot in FFXIV Bard Mode",
+      "translation": "&nbsp;&nbsp;&middot; MidiPilot en el modo bardo de FFXIV",
+      "context": "div>a"
+    },
+    {
+      "source": "&nbsp;&nbsp;&middot; Settings &amp; Providers",
+      "translation": "&nbsp;&nbsp;&middot; Configuración y proveedores",
+      "context": "div>a"
+    },
+    {
+      "source": "&nbsp;&nbsp;&middot; AI Tools Reference",
+      "translation": "&nbsp;&nbsp;&middot; Referencia de herramientas de IA",
+      "context": "div>a"
+    },
+    {
+      "source": "&larr; MidiPilot overview",
+      "translation": "&larr; Resumen de MidiPilot",
+      "context": "p>a"
+    },
+    {
+      "source": "<a href=\"midipilot.html\">MidiPilot - Your AI Copilot</a> - the overview: key features, getting started, the chat panel, and the mode comparison table.",
+      "translation": "<a href=\"midipilot.html\">MidiPilot - Tu copiloto de IA</a> - el resumen: funciones principales, primeros pasos, el panel de chat y la tabla comparativa de modos.",
+      "context": "li"
+    },
+    {
+      "source": "Field",
+      "translation": "Campo",
+      "context": "th"
+    },
+    {
+      "source": "Getting Started",
+      "translation": "Primeros pasos",
+      "context": "js:navigation.js"
+    },
+    {
+      "source": "Manual Index",
+      "translation": "Índice del manual",
+      "context": "js:navigation.js"
+    },
+    {
+      "source": "Setup & Install",
+      "translation": "Configuración e instalación",
+      "context": "js:navigation.js"
+    },
+    {
+      "source": "Editor",
+      "translation": "Editor",
+      "context": "js:navigation.js"
+    },
+    {
+      "source": "Editor & Components",
+      "translation": "Editor y componentes",
+      "context": "js:navigation.js"
+    },
+    {
+      "source": "Tabs & Editor Groups",
+      "translation": "Pestañas y grupos de editores",
+      "context": "js:navigation.js"
+    },
+    {
+      "source": "Editing MIDI Files",
+      "translation": "Edición de archivos MIDI",
+      "context": "js:navigation.js"
+    },
+    {
+      "source": "Cursor Time Display",
+      "translation": "Tiempo del cursor",
+      "context": "js:navigation.js"
+    },
+    {
+      "source": "Export Audio",
+      "translation": "Exportar audio",
+      "context": "js:navigation.js"
+    },
+    {
+      "source": "Tempo Conversion",
+      "translation": "Conversión de tempo",
+      "context": "js:navigation.js"
+    },
+    {
+      "source": "Tools Menu",
+      "translation": "Menú Herramientas",
+      "context": "js:navigation.js"
+    },
+    {
+      "source": "AI & Automation",
+      "translation": "IA y automatización",
+      "context": "js:navigation.js"
+    },
+    {
+      "source": "Modes & Conversations",
+      "translation": "Modos y conversaciones",
+      "context": "js:navigation.js"
+    },
+    {
+      "source": "MidiPilot in FFXIV Bard Mode",
+      "translation": "MidiPilot en el modo bardo de FFXIV",
+      "context": "js:navigation.js"
+    },
+    {
+      "source": "Settings & Providers",
+      "translation": "Configuración y proveedores",
+      "context": "js:navigation.js"
+    },
+    {
+      "source": "AI Tools Reference",
+      "translation": "Referencia de herramientas de IA",
+      "context": "js:navigation.js"
+    },
+    {
+      "source": "Generate & Transcribe",
+      "translation": "Generar y transcribir",
+      "context": "js:navigation.js"
+    },
+    {
+      "source": "MidiCreator",
+      "translation": "MidiCreator",
+      "context": "js:navigation.js"
+    },
+    {
+      "source": "Song Plan",
+      "translation": "Song Plan",
+      "context": "js:navigation.js"
+    },
+    {
+      "source": "Transcribe",
+      "translation": "Transcribe",
+      "context": "js:navigation.js"
+    },
+    {
+      "source": "Models on This PC",
+      "translation": "Modelos en este PC",
+      "context": "js:navigation.js"
+    },
+    {
+      "source": "Monitor",
+      "translation": "Monitor",
+      "context": "js:navigation.js"
+    },
+    {
+      "source": "Overview",
+      "translation": "Resumen",
+      "context": "js:navigation.js"
+    },
+    {
+      "source": "Async PR",
+      "translation": "PR asíncrono",
+      "context": "js:navigation.js"
+    },
+    {
+      "source": "LAN Live",
+      "translation": "En vivo por LAN",
+      "context": "js:navigation.js"
+    },
+    {
+      "source": "WAN Live",
+      "translation": "En vivo por WAN",
+      "context": "js:navigation.js"
+    },
+    {
+      "source": "Show Mode",
+      "translation": "Modo de presentación",
+      "context": "js:navigation.js"
+    },
+    {
+      "source": "In-session Chat",
+      "translation": "Chat de la sesión",
+      "context": "js:navigation.js"
+    },
+    {
+      "source": "Self-host Cloudflare",
+      "translation": "Alojamiento propio en Cloudflare",
+      "context": "js:navigation.js"
+    },
+    {
+      "source": "Settings Reference",
+      "translation": "Referencia de configuración",
+      "context": "js:navigation.js"
+    },
+    {
+      "source": "FFXIV",
+      "translation": "FFXIV",
+      "context": "js:navigation.js"
+    },
+    {
+      "source": "Playability Check",
+      "translation": "Comprobación de interpretación",
+      "context": "js:navigation.js"
+    },
+    {
+      "source": "Voice Limiter",
+      "translation": "Limitador de voces",
+      "context": "js:navigation.js"
+    },
+    {
+      "source": "SoundFonts & FluidSynth",
+      "translation": "SoundFonts y FluidSynth",
+      "context": "js:navigation.js"
+    },
+    {
+      "source": "Files & Formats",
+      "translation": "Archivos y formatos",
+      "context": "js:navigation.js"
+    },
+    {
+      "source": "Split Channels",
+      "translation": "Dividir canales",
+      "context": "js:navigation.js"
+    },
+    {
+      "source": "MIDI Overview",
+      "translation": "Resumen de MIDI",
+      "context": "js:navigation.js"
+    },
+    {
+      "source": "Appearance",
+      "translation": "Apariencia",
+      "context": "js:navigation.js"
+    },
+    {
+      "source": "Themes & Look",
+      "translation": "Temas y aspecto",
+      "context": "js:navigation.js"
+    },
+    {
+      "source": "Manual sections",
+      "translation": "Secciones del manual",
+      "context": "js:navigation.js"
+    },
+    {
+      "source": "Manual",
+      "translation": "Manual",
+      "context": "js:navigation.js"
+    },
+    {
+      "source": "Close manual navigation",
+      "translation": "Cerrar la navegación del manual",
+      "context": "js:navigation.js"
+    },
+    {
+      "source": "Open manual navigation",
+      "translation": "Abrir la navegación del manual",
+      "context": "js:navigation.js"
+    },
+    {
+      "source": "%1 Theme Preview",
+      "translation": "Vista previa del tema %1",
+      "context": "js:site.js"
+    },
+    {
+      "source": "Language: %1",
+      "translation": "Idioma: %1",
+      "context": "js:site.js"
+    },
+    {
+      "source": "Close",
+      "translation": "Cerrar",
+      "context": "js:lightbox.js"
+    }
+  ]
+}

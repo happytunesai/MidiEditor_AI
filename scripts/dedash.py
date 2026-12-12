@@ -11,6 +11,8 @@ Targets:
   - MidiEditor_AI/README.md
   - MidiEditor_AI/manual/**/*.html
   - MidiEditor_AI/manual/**/*.md
+  (not the language folders scripts/manual_i18n.py build writes into manual/:
+  generated from the English pages, never edited, never committed)
 
 Replacements:
   U+2014 EM DASH       -> "-"
@@ -45,6 +47,15 @@ REPLACEMENTS = [
 ]
 
 
+def generated_dirs(manual: Path) -> list[Path]:
+    """The language folders scripts/manual_i18n.py build writes (manual/de/,
+    ...). Their pages are made from the English pages, which this script
+    covers, and from translations its check already rejects dashes in."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from manual_i18n import generated_folders
+    return [manual / name for name in generated_folders()]
+
+
 def collect_targets(root: Path) -> list[Path]:
     targets: list[Path] = []
     for name in ("CHANGELOG.md", "README.md"):
@@ -54,8 +65,10 @@ def collect_targets(root: Path) -> list[Path]:
 
     manual = root / "manual"
     if manual.is_dir():
+        skip = generated_dirs(manual)
         for pattern in ("*.html", "*.md"):
-            targets.extend(sorted(manual.rglob(pattern)))
+            targets.extend(p for p in sorted(manual.rglob(pattern))
+                           if not any(d in p.parents for d in skip))
     return targets
 
 

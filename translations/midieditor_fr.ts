@@ -12493,7 +12493,7 @@ Le quota GPU de votre compte Hugging Face est épuisé pour le moment.</translat
     </message>
     <message>
         <source>Models whose name does not end in &quot;(native)&quot; run on these servers: by default the public Hugging Face Spaces, or a local copy of a Space (for example http://127.0.0.1:7861). With such a model the prompt material - the selection or the bars - is sent to that server. A model running on this PC sends nothing anywhere.</source>
-        <translation>Les modèles dont le nom ne se termine pas par «&#xa0;(native)&#xa0;» s&apos;exécutent sur ces serveurs&#xa0;: par défaut les Spaces Hugging Face publics, ou une copie locale d&apos;un Space (par exemple http://127.0.0.1:7861). Avec un tel modèle, le matériel du prompt - la sélection ou les mesures - est envoyé à ce serveur. Un modèle exécuté sur ce PC n&apos;envoie rien nulle part.</translation>
+        <translation>Les modèles dont le nom ne se termine pas par «&#xa0;(natif)&#xa0;» s&apos;exécutent sur ces serveurs&#xa0;: par défaut les Spaces Hugging Face publics, ou une copie locale d&apos;un Space (par exemple http://127.0.0.1:7861). Avec un tel modèle, le matériel du prompt - la sélection ou les mesures - est envoyé à ce serveur. Un modèle exécuté sur ce PC n&apos;envoie rien nulle part.</translation>
     </message>
     <message>
         <source>midi-composer server:</source>

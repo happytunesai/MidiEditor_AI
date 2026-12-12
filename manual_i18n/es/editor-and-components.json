@@ -1,0 +1,706 @@
+{
+  "language": "es",
+  "page": "editor-and-components.html",
+  "segments": [
+    {
+      "source": "The Editor and its Components - MidiEditor AI Manual",
+      "translation": "Editor y componentes - Manual de MidiEditor AI",
+      "context": "title"
+    },
+    {
+      "source": "The Editor and its Components",
+      "translation": "Editor y componentes",
+      "context": "h2"
+    },
+    {
+      "source": "The following screenshot shows the editor in use:",
+      "translation": "La siguiente captura de pantalla muestra el editor en uso:",
+      "context": "p"
+    },
+    {
+      "source": "On the top of the editor there are the menubar and the toolbar which contain buttons to load and save files, to play the currently loaded file, or to edit the file's content. Moreover, the settings can be accessed from the menubar and additional tools, such as the metronome, can be controlled from the menues.",
+      "translation": "En la parte superior del editor están la barra de menús y la barra de herramientas, que contienen botones para cargar y guardar archivos, reproducir el archivo cargado o editar su contenido. Además, desde la barra de menús se accede a la configuración, y desde los menús se pueden controlar otras herramientas, como el metrónomo.",
+      "context": "p"
+    },
+    {
+      "source": "Below the toolbar, the mainscreen is split into two parts. On the left side, there is the event view, which shows all events, and a view which can be used to visualize and edit the velocity for each note as well as the different controller values, the pitch for each channel, or the key/channel pressure.",
+      "translation": "Debajo de la barra de herramientas, la pantalla principal se divide en dos partes. A la izquierda está la vista de eventos, que muestra todos los eventos, y una vista que sirve para visualizar y editar la velocity de cada nota, así como los distintos valores de los controladores, la altura de cada canal o la presión de tecla y de canal.",
+      "context": "p"
+    },
+    {
+      "source": "On the right side, there are different windows allowing the user to edit the tracks and channels, to visualize the protocol of all actions the user did, and to edit all properties of the selected event(s).",
+      "translation": "A la derecha hay distintas ventanas que permiten editar las pistas y los canales, ver el protocolo de todas las acciones realizadas y editar todas las propiedades de los eventos seleccionados.",
+      "context": "p"
+    },
+    {
+      "source": "Menubar",
+      "translation": "Barra de menús",
+      "context": "h3"
+    },
+    {
+      "source": "Most actions which can be performed by the user are accessible using the menubar. The actions are structured within the following submenus. For the <b>Tools</b> menu, see the <a href=\"menu-tools.html\">dedicated Tools Menu page</a>.",
+      "translation": "Casi todas las acciones que puede realizar el usuario son accesibles desde la barra de menús. Las acciones están organizadas en los submenús siguientes. Para el menú <b>Herramientas</b>, consulta la <a href=\"menu-tools.html\">página específica del menú Herramientas</a>.",
+      "context": "p",
+      "hints": {
+        "Tools": [
+          "Herramientas"
+        ]
+      }
+    },
+    {
+      "source": "&#x1F4C2; File Menu",
+      "translation": "&#x1F4C2; Menú Archivo",
+      "context": "h4"
+    },
+    {
+      "source": "<i>New</i><br>Creates a new, empty MIDI file.",
+      "translation": "<i>Nuevo</i><br>Crea un archivo MIDI nuevo y vacío.",
+      "context": "td"
+    },
+    {
+      "source": "<i>Open&hellip;</i><br>Open an existing MIDI file. Also imports <b>Guitar Pro</b> (<code>.gp</code>, <code>.gp3</code>, <code>.gp4</code>, <code>.gp5</code>, <code>.gpx</code>, <code>.gtp</code>), <b>MusicXML</b> (<code>.musicxml</code>, <code>.xml</code>, <code>.mxl</code>), and <b>MuseScore</b> (<code>.mscz</code>, <code>.mscx</code>) files - auto-converted to MIDI on open. See <a href=\"supported-files.html\">Supported Files</a>.",
+      "translation": "<i>Abrir&hellip;</i><br>Abre un archivo MIDI existente. También importa archivos de <b>Guitar Pro</b> (<code>.gp</code>, <code>.gp3</code>, <code>.gp4</code>, <code>.gp5</code>, <code>.gpx</code>, <code>.gtp</code>), <b>MusicXML</b> (<code>.musicxml</code>, <code>.xml</code>, <code>.mxl</code>) y <b>MuseScore</b> (<code>.mscz</code>, <code>.mscx</code>), que se convierten automáticamente a MIDI al abrirlos. Consulta <a href=\"supported-files.html\">Archivos compatibles</a>.",
+      "context": "td"
+    },
+    {
+      "source": "<i>Open recent&hellip;</i><br>Open a recently opened file from the history list.",
+      "translation": "<i>Abrir reciente&hellip;</i><br>Abre un archivo abierto recientemente desde la lista del historial.",
+      "context": "td"
+    },
+    {
+      "source": "<i>Save</i><br>Save the current MIDI file.",
+      "translation": "<i>Guardar</i><br>Guarda el archivo MIDI actual.",
+      "context": "td"
+    },
+    {
+      "source": "<i>Save as&hellip;</i><br>Save the current MIDI file at a given path.",
+      "translation": "<i>Guardar como&hellip;</i><br>Guarda el archivo MIDI actual en la ruta indicada.",
+      "context": "td"
+    },
+    {
+      "source": "<i>Export Audio&hellip;</i><br>Render the current file to an audio file (WAV / FLAC / OGG / MP3) using the active SoundFont. Shortcut <b>Ctrl+Shift+X</b>.",
+      "translation": "<i>Exportar audio&hellip;</i><br>Renderiza el archivo actual a un archivo de audio (WAV / FLAC / OGG / MP3) con el SoundFont activo. Atajo <b>Ctrl+Mayús+X</b>.",
+      "context": "td"
+    },
+    {
+      "source": "<i>Export MusicXML&hellip;</i><br>Save the current file as MusicXML, openable in notation software such as MuseScore, Finale, Sibelius, or Dorico.",
+      "translation": "<i>Exportar MusicXML&hellip;</i><br>Guarda el archivo actual como MusicXML, que se puede abrir en programas de notación como MuseScore, Finale, Sibelius o Dorico.",
+      "context": "td"
+    },
+    {
+      "source": "<i>Transcribe Audio&hellip;</i><br>Turns a recording (WAV, MP3, ...) into MIDI on this PC: opens the <a href=\"transcribe.html\">Transcribe</a> tab of the MidiPilot dock and asks for the recording.",
+      "translation": "<i>Transcribir audio&hellip;</i><br>Convierte una grabación (WAV, MP3, ...) en MIDI en este PC: abre la pestaña <a href=\"transcribe.html\">Transcribe</a> del panel de MidiPilot y pide la grabación.",
+      "context": "td"
+    },
+    {
+      "source": "<i>Collaboration</i><br>Submenu for working on a file together: live sessions, pull requests and the session controls. See <a href=\"collaboration.html\">Collaboration</a>.",
+      "translation": "<i>Colaboración</i><br>Submenú para trabajar en un archivo en equipo: sesiones en vivo, pull requests y los controles de la sesión. Consulta <a href=\"collaboration.html\">Colaboración</a>.",
+      "context": "td"
+    },
+    {
+      "source": "<i>Quit</i><br>Close MidiEditor AI.",
+      "translation": "<i>Salir</i><br>Cierra MidiEditor AI.",
+      "context": "td"
+    },
+    {
+      "source": "&#x270F;&#xFE0F; Edit Menu",
+      "translation": "&#x270F;&#xFE0F; Menú Editar",
+      "context": "h4"
+    },
+    {
+      "source": "<i>Undo</i><br>Undo the last action.",
+      "translation": "<i>Deshacer</i><br>Deshace la última acción.",
+      "context": "td"
+    },
+    {
+      "source": "<i>Redo</i><br>Redo the last undone action.",
+      "translation": "<i>Rehacer</i><br>Rehace la última acción deshecha.",
+      "context": "td"
+    },
+    {
+      "source": "<i>Select all</i><br>Select all currently visible events.",
+      "translation": "<i>Seleccionar todo</i><br>Selecciona todos los eventos visibles en ese momento.",
+      "context": "td"
+    },
+    {
+      "source": "<i>Select all events from channel&hellip;</i><br>Select all events assigned to a given channel.",
+      "translation": "<i>Seleccionar todos los eventos del canal&hellip;</i><br>Selecciona todos los eventos asignados a un canal determinado.",
+      "context": "td"
+    },
+    {
+      "source": "<i>Select all events from track&hellip;</i><br>Select all events assigned to a given track.",
+      "translation": "<i>Seleccionar todos los eventos de la pista&hellip;</i><br>Selecciona todos los eventos asignados a una pista determinada.",
+      "context": "td"
+    },
+    {
+      "source": "<i>Navigate selection up / down / left / right</i><br>Moves the selection to the neighbouring event with the arrow keys - up and down by pitch, left and right in time.",
+      "translation": "<i>Mover la selección hacia arriba / hacia abajo / navegar selección a la izquierda / a la derecha</i><br>Mueve la selección al evento vecino con las teclas de flecha: arriba y abajo según la altura, izquierda y derecha en el tiempo.",
+      "context": "td"
+    },
+    {
+      "source": "<i>Copy events</i><br>Copy all selected events to the clipboard.",
+      "translation": "<i>Copiar eventos</i><br>Copia todos los eventos seleccionados en el portapapeles.",
+      "context": "td"
+    },
+    {
+      "source": "<i>Paste events</i><br>Paste copied events from the clipboard. The first event starts at the cursor position. Use <b>Paste options</b> to control target track and channel. When the clipboard contains events from another MidiEditor instance, the <a href=\"editing-midi-files.html#paste-special\"><i>Paste Special&hellip;</i></a> dialog opens automatically so you can choose how source tracks and channels are mapped onto the current file.",
+      "translation": "<i>Pegar eventos</i><br>Pega los eventos copiados desde el portapapeles. El primer evento empieza en la posición del cursor. Usa <b>Opciones de pegado</b> para controlar la pista y el canal de destino. Cuando el portapapeles contiene eventos de otra instancia de MidiEditor, se abre automáticamente el diálogo <a href=\"editing-midi-files.html#paste-special\"><i>Pegado especial&hellip;</i></a> para que elijas cómo se asignan las pistas y los canales de origen al archivo actual.",
+      "context": "td",
+      "hints": {
+        "Paste options": [
+          "Opciones de pegado"
+        ]
+      }
+    },
+    {
+      "source": "<i>Paste options&hellip;</i><br>Choose whether pasted events keep their original track/channel or get assigned to a fixed track/channel. Pasted onto another channel, program changes are left out - the channel keeps its instrument.",
+      "translation": "<i>Opciones de pegado&hellip;</i><br>Elige si los eventos pegados conservan su pista y canal originales o se asignan a una pista y un canal fijos. Al pegar en otro canal, los cambios de programa se omiten: el canal conserva su instrumento.",
+      "context": "td"
+    },
+    {
+      "source": "<i>Paste Special&hellip;</i><br>Opens the <a href=\"editing-midi-files.html#paste-special\">cross-instance paste dialog</a>. Pick <i>Create new tracks per source</i>, <i>Preserve source mapping (1:1)</i>, or <i>Paste to current edit track + channel</i>. One Ctrl+Z reverts the paste <em>and</em> any newly created tracks together.",
+      "translation": "<i>Pegado especial&hellip;</i><br>Abre el <a href=\"editing-midi-files.html#paste-special\">diálogo de pegado entre instancias</a>. Elige <i>Crear pistas nuevas para los eventos pegados</i>, <i>Conservar la asignación de pista y canal de origen (1:1)</i> o <i>Pegar en la pista y el canal de edición actuales</i>. Un solo Ctrl+Z revierte el pegado <em>y</em> las pistas recién creadas a la vez.",
+      "context": "td"
+    },
+    {
+      "source": "<i>Ask MidiPilot&hellip;</i><br>Opens the <a href=\"midipilot.html\">MidiPilot</a> panel and moves focus to its input so you can type a request right away.",
+      "translation": "<i>Preguntar a MidiPilot&hellip;</i><br>Abre el panel de <a href=\"midipilot.html\">MidiPilot</a> y lleva el foco a su campo de entrada para que puedas escribir una solicitud de inmediato.",
+      "context": "td"
+    },
+    {
+      "source": "<i>Settings&hellip;</i><br>Opens the <a href=\"setup.html\">Settings dialog</a>.",
+      "translation": "<i>Configuración&hellip;</i><br>Abre el <a href=\"setup.html\">diálogo de configuración</a>.",
+      "context": "td"
+    },
+    {
+      "source": "&#x1F441;&#xFE0F; View Menu",
+      "translation": "&#x1F441;&#xFE0F; Menú Ver",
+      "context": "h4"
+    },
+    {
+      "source": "<i>Zoom&hellip;</i><br>Zoom in/out horizontally and vertically, restore default zoom settings, or <i>Zoom to fit</i> (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd>, also in the right-click menu of the measure ruler): the whole song horizontally and the range of the shown notes vertically. Zooming out horizontally goes on until a long song fits the editor; far out, the measure numbers are thinned to every second, fourth or eighth measure and the division raster is left out.",
+      "translation": "<i>Zoom&hellip;</i><br>Acerca y aleja horizontal y verticalmente, restablece el zoom predeterminado o <i>Ajustar zoom</i> (<kbd>Ctrl</kbd>+<kbd>Mayús</kbd>+<kbd>F</kbd>, también en el menú contextual de la regla de compases): toda la canción en horizontal y el rango de las notas mostradas en vertical. El alejamiento horizontal continúa hasta que una canción larga cabe en el editor; muy lejos, los números de compás se reducen a uno de cada dos, cuatro u ocho compases y se omite la trama de divisiones.",
+      "context": "td"
+    },
+    {
+      "source": "<i>Reset view</i><br>Resets zoom, scroll position, and cursor to their defaults.",
+      "translation": "<i>Restablecer vista</i><br>Restablece el zoom, la posición de desplazamiento y el cursor a sus valores predeterminados.",
+      "context": "td"
+    },
+    {
+      "source": "<i>Compare View (side by side)</i><br>Shows another open document next to the editor for comparison. See <a href=\"editor-groups.html\">Tabs &amp; Editor Groups</a>.",
+      "translation": "<i>Vista de comparación (en paralelo)</i><br>Muestra otro documento abierto junto al editor para compararlos. Consulta <a href=\"editor-groups.html\">Pestañas y grupos de editores</a>.",
+      "context": "td"
+    },
+    {
+      "source": "<i>Show all channels</i><br>Sets all channels to visible.",
+      "translation": "<i>Mostrar todos los canales</i><br>Hace visibles todos los canales.",
+      "context": "td"
+    },
+    {
+      "source": "<i>Hide all channels</i><br>Hides all channels. Events from hidden channels are not displayed.",
+      "translation": "<i>Ocultar todos los canales</i><br>Oculta todos los canales. Los eventos de los canales ocultos no se muestran.",
+      "context": "td"
+    },
+    {
+      "source": "<i>Show all tracks</i><br>Sets all tracks to visible.",
+      "translation": "<i>Mostrar todas las pistas</i><br>Hace visibles todas las pistas.",
+      "context": "td"
+    },
+    {
+      "source": "<i>Hide all tracks</i><br>Hides all tracks. Events from hidden tracks are not displayed.",
+      "translation": "<i>Ocultar todas las pistas</i><br>Oculta todas las pistas. Los eventos de las pistas ocultas no se muestran.",
+      "context": "td"
+    },
+    {
+      "source": "<i>Colors&hellip;</i><br>Choose whether event colors represent channels or tracks. See also <a href=\"themes.html\">Themes &amp; Appearance</a>.",
+      "translation": "<i>Colores&hellip;</i><br>Elige si los colores de los eventos representan canales o pistas. Consulta también <a href=\"themes.html\">Temas y apariencia</a>.",
+      "context": "td"
+    },
+    {
+      "source": "<i>Raster</i><br>Customize the grid raster in the event view. Set to quarter notes, 8ths, 16ths, etc. See <a href=\"editing-midi-files.html#magnet\">Magnet &amp; Raster</a>.",
+      "translation": "<i>Cuadrícula</i><br>Personaliza la cuadrícula de la vista de eventos. Se puede fijar en negras, corcheas, semicorcheas, etc. Consulta <a href=\"editing-midi-files.html#magnet\">Imán y cuadrícula</a>.",
+      "context": "td"
+    },
+    {
+      "source": "<i>MidiPilot</i><br>Shows or hides the MidiPilot dock: the <a href=\"midipilot.html\">MidiPilot</a> AI chat and the Song Plan, MidiCreator, Transcribe and Monitor tabs. Showing it opens the chat tab with the cursor in its input. Shortcut <b>Ctrl+I</b>.",
+      "translation": "<i>MidiPilot</i><br>Muestra u oculta el panel de MidiPilot: el chat de IA de <a href=\"midipilot.html\">MidiPilot</a> y las pestañas Song Plan, MidiCreator, Transcribe y Monitor. Al mostrarlo, se abre la pestaña del chat con el cursor en su campo de entrada. Atajo <b>Ctrl+I</b>.",
+      "context": "td"
+    },
+    {
+      "source": "<i>Song Plan</i><br>Shows the MidiPilot dock on its <a href=\"song-plan.html\">Song Plan</a> tab: a whole song from a description.",
+      "translation": "<i>Song Plan</i><br>Muestra el panel de MidiPilot en su pestaña <a href=\"song-plan.html\">Song Plan</a>: una canción entera a partir de una descripción.",
+      "context": "td"
+    },
+    {
+      "source": "<i>MidiCreator</i><br>Shows the MidiPilot dock on its <a href=\"midicreator.html\">MidiCreator</a> tab: continue, compose and re-pitch with MIDI models.",
+      "translation": "<i>MidiCreator</i><br>Muestra el panel de MidiPilot en su pestaña <a href=\"midicreator.html\">MidiCreator</a>: continuar, componer y cambiar altura con modelos MIDI.",
+      "context": "td"
+    },
+    {
+      "source": "<i>Transcribe</i><br>Shows the MidiPilot dock on its <a href=\"transcribe.html\">Transcribe</a> tab: a recording to MIDI on this PC.",
+      "translation": "<i>Transcribe</i><br>Muestra el panel de MidiPilot en su pestaña <a href=\"transcribe.html\">Transcribe</a>: de una grabación a MIDI en este PC.",
+      "context": "td"
+    },
+    {
+      "source": "<i>Monitor</i><br>Shows the MidiPilot dock on its <a href=\"resource-monitor.html\">Monitor</a> tab: processor, memory and graphics card, and what local models use.",
+      "translation": "<i>Monitor</i><br>Muestra el panel de MidiPilot en su pestaña <a href=\"resource-monitor.html\">Monitor</a>: procesador, memoria y tarjeta gráfica, y lo que usan los modelos locales.",
+      "context": "td"
+    },
+    {
+      "source": "<i>Lyric Timeline</i><br>Shows or hides the <a href=\"lyrics.html\">Lyric Timeline</a> panel below the velocity lane. Shortcut <b>Ctrl+L</b>.",
+      "translation": "<i>Línea de tiempo de letras</i><br>Muestra u oculta el panel de <a href=\"lyrics.html\">línea de tiempo de letras</a> bajo el carril de velocity. Atajo <b>Ctrl+L</b>.",
+      "context": "td"
+    },
+    {
+      "source": "<i>Show FFXIV Voice Lane</i><br>Shows the voice-load graph beneath the piano roll, which plots the simultaneous voice count against the FFXIV voice ceiling. A companion entry, <i>Auto-show FFXIV Voice Lane with FFXIV SoundFont Mode</i>, shows the lane automatically while FFXIV SoundFont Mode is on.",
+      "translation": "<i>Mostrar carril de voces de FFXIV</i><br>Muestra bajo el piano roll el gráfico de carga de voces, que representa el número de voces simultáneas frente al límite de voces de FFXIV. Una entrada complementaria, <i>Mostrar automáticamente el carril de voces de FFXIV con el modo SoundFont de FFXIV</i>, muestra el carril automáticamente mientras el modo SoundFont de FFXIV está activado.",
+      "context": "td"
+    },
+    {
+      "source": "&#x25B6;&#xFE0F; Playback Menu",
+      "translation": "&#x25B6;&#xFE0F; Menú Reproducción",
+      "context": "h4"
+    },
+    {
+      "source": "Controls playback, <a href=\"playback.html#recording\">recording</a>, and the <a href=\"playback.html#metronome\">metronome</a>. See the <a href=\"playback.html\">Playback &amp; Recording</a> page for full details.",
+      "translation": "Controla la reproducción, la <a href=\"playback.html#recording\">grabación</a> y el <a href=\"playback.html#metronome\">metrónomo</a>. Consulta la página <a href=\"playback.html\">Reproducción y grabación</a> para ver todos los detalles.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F3B9; MIDI Menu",
+      "translation": "&#x1F3B9; Menú MIDI",
+      "context": "h4"
+    },
+    {
+      "source": "<i>Settings&hellip;</i><br>Opens the <a href=\"setup.html\">Settings dialog</a> for MIDI I/O configuration.",
+      "translation": "<i>Configuración&hellip;</i><br>Abre el <a href=\"setup.html\">diálogo de configuración</a> para la configuración de la entrada/salida MIDI.",
+      "context": "td"
+    },
+    {
+      "source": "<i>Connect MIDI In/Out</i><br>Routes the <a href=\"setup.html#io\">input device</a> to the output so played notes are audible. See <a href=\"setup.html#connect\">details</a>.",
+      "translation": "<i>Conectar entrada/salida MIDI</i><br>Enruta el <a href=\"setup.html#io\">dispositivo de entrada</a> a la salida para que se oigan las notas tocadas. Consulta los <a href=\"setup.html#connect\">detalles</a>.",
+      "context": "td"
+    },
+    {
+      "source": "<i>MIDI Panic</i><br>Sends an all-notes-off signal to the <a href=\"setup.html#io\">output device</a>. Silences stuck notes.",
+      "translation": "<i>Pánico MIDI</i><br>Envía una señal de todas las notas desactivadas al <a href=\"setup.html#io\">dispositivo de salida</a>. Silencia las notas atascadas.",
+      "context": "td"
+    },
+    {
+      "source": "Toolbar",
+      "translation": "Barra de herramientas",
+      "context": "h3"
+    },
+    {
+      "source": "The toolbar contains items from the menubar in order to provide quick access to the most frequently used actions.",
+      "translation": "La barra de herramientas contiene elementos de la barra de menús para dar acceso rápido a las acciones más frecuentes.",
+      "context": "p"
+    },
+    {
+      "source": "Several documents can be open at once, each shown as its own tab. A <i>New Tab</i> button opens an additional empty document, and a <i>Split</i> button divides the editor area into two editor groups so two documents can be edited side by side, with their own tab strips. The same side-by-side layout is reachable from <b>View &rarr; Compare View (side by side)</b>. For full details, see <a href=\"editor-groups.html\">Tabs &amp; Editor Groups</a>.",
+      "translation": "Se pueden abrir varios documentos a la vez, cada uno en su propia pestaña. Un botón <i>Nueva pestaña</i> abre un documento vacío adicional y un botón <i>Dividir</i> separa el área del editor en dos grupos de editores, de modo que se pueden editar dos documentos en paralelo, cada uno con su propia franja de pestañas. La misma disposición en paralelo se alcanza desde <b>Ver &rarr; Vista de comparación (en paralelo)</b>. Para más detalles, consulta <a href=\"editor-groups.html\">Pestañas y grupos de editores</a>.",
+      "context": "p",
+      "hints": {
+        "View": [
+          "Ver"
+        ],
+        "Compare View (side by side)": [
+          "Vista de comparación (en paralelo)"
+        ]
+      }
+    },
+    {
+      "source": "Event View",
+      "translation": "Vista de eventos",
+      "context": "h3"
+    },
+    {
+      "source": "The event view is the most important part of the editor. It visualizes the events in the loaded Midi file. Moreover, most editing can be done in this window.",
+      "translation": "La vista de eventos es la parte más importante del editor. Visualiza los eventos del archivo MIDI cargado. Además, en esta ventana se puede hacer la mayor parte de la edición.",
+      "context": "p"
+    },
+    {
+      "source": "All events are colored, where the colors can either be chosen to represent the event's channel or its track.",
+      "translation": "Todos los eventos tienen color, y los colores se pueden elegir para representar el canal o la pista del evento.",
+      "context": "p"
+    },
+    {
+      "source": "Notes are diplayed as bars. The rows of the event view represent the different notes according to the piano roll on the left. The horizontal length of a notes represents the note's duration according to the time line on the top of the window.",
+      "translation": "Las notas se muestran como barras. Las filas de la vista de eventos representan las distintas notas según el piano roll de la izquierda. La longitud horizontal de una nota representa su duración según la línea de tiempo de la parte superior de la ventana.",
+      "context": "p"
+    },
+    {
+      "source": "Below the notes the other events are shown. The row names below the piano roll indicate the event type shown in each row.",
+      "translation": "Debajo de las notas se muestran los demás eventos. Los nombres de fila bajo el piano roll indican el tipo de evento que se muestra en cada fila.",
+      "context": "p"
+    },
+    {
+      "source": "In order to <a href=\"editing-midi-files.html\">edit</a> the content of a Midi file, the user has to select a <a href=\"menu-tools.html\">tool</a> in the menubar or in the toolbar. After that, the user can select events in the event view and move the events, change the notes' durations, create new events, and remove events.",
+      "translation": "Para <a href=\"editing-midi-files.html\">editar</a> el contenido de un archivo MIDI, hay que elegir una <a href=\"menu-tools.html\">herramienta</a> en la barra de menús o en la barra de herramientas. Después se pueden seleccionar eventos en la vista de eventos y mover los eventos, cambiar la duración de las notas, crear eventos nuevos y quitar eventos.",
+      "context": "p"
+    },
+    {
+      "source": "Below the event view, the velocities of all notes, the controllers, the key/channel pressure, and the pitch of each channel can be <a href=\"editing-midi-files.html#controls-and-velocities\">edited</a> and visualized. The user can select the data to show and edit on the left of the window.",
+      "translation": "Debajo de la vista de eventos se pueden <a href=\"editing-midi-files.html#controls-and-velocities\">editar</a> y visualizar las velocities de todas las notas, los controladores, la presión de tecla y de canal, y la altura de cada canal. Los datos que se muestran y se editan se eligen a la izquierda de la ventana.",
+      "context": "p"
+    },
+    {
+      "source": "Context Menu - Visibility at a Glance",
+      "translation": "Menú contextual: la visibilidad de un vistazo",
+      "context": "h4"
+    },
+    {
+      "source": "Right-clicking any note in the event view opens a context menu with quick reassignment shortcuts. Both the <b>Move to Track</b> and <b>Move to Channel</b> submenus carry a small visibility icon next to every entry, so you can see at a glance which tracks and channels are currently shown without first opening the side panels:",
+      "translation": "Al hacer clic derecho en cualquier nota de la vista de eventos se abre un menú contextual con accesos rápidos de reasignación. Tanto el submenú <b>Mover a pista</b> como el submenú <b>Mover a canal</b> llevan un pequeño icono de visibilidad junto a cada entrada, así que puedes ver de un vistazo qué pistas y canales se muestran en ese momento sin abrir antes los paneles laterales:",
+      "context": "p",
+      "hints": {
+        "Move to Track": [
+          "Mover a pista"
+        ],
+        "Move to Channel": [
+          "Mover a canal"
+        ]
+      }
+    },
+    {
+      "source": "- track or channel is currently <b>visible</b> (and audible)",
+      "translation": "- la pista o el canal está <b>visible</b> (y se oye)",
+      "context": "li"
+    },
+    {
+      "source": "- track or channel is <b>hidden</b>",
+      "translation": "- la pista o el canal está <b>oculto</b>",
+      "context": "li"
+    },
+    {
+      "source": "Move to Track and Move to Channel submenus showing eye icons that indicate per-entry visibility",
+      "translation": "Los submenús Mover a pista y Mover a canal con iconos de ojo que indican la visibilidad de cada entrada",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Eye icons indicate which tracks and channels are currently visible.",
+      "translation": "Los iconos de ojo indican qué pistas y canales se ven en este momento.",
+      "context": "p"
+    },
+    {
+      "source": "Track Editor",
+      "translation": "Editor de pistas",
+      "context": "h3"
+    },
+    {
+      "source": "The track editor contains a list of all tracks in the currently loaded Midi file. The list shows the names of the tracks as well as their numbers and the tracks' colors. Moreover, the track editor enables the user to hide or mute specific tracks (by clicking <img src=\"tools/visible.png\" width=\"12px\" height=\"12px\"/> and <img src=\"tools/loud.png\" width=\"12px\" height=\"12px\"/>), to rename a track (by clicking <img src=\"tools/rename.png\" width=\"12px\" height=\"12px\"/>) or to delete a track (by clicking <img src=\"tools/remove.png\" width=\"12px\" height=\"12px\"/>).",
+      "translation": "El editor de pistas contiene una lista de todas las pistas del archivo MIDI cargado actualmente. La lista muestra los nombres de las pistas, así como sus números y sus colores. Además, el editor de pistas permite ocultar o silenciar pistas concretas (haciendo clic en <img src=\"tools/visible.png\" width=\"12px\" height=\"12px\"/> y <img src=\"tools/loud.png\" width=\"12px\" height=\"12px\"/>), cambiar el nombre de una pista (haciendo clic en <img src=\"tools/rename.png\" width=\"12px\" height=\"12px\"/>) o eliminar una pista (haciendo clic en <img src=\"tools/remove.png\" width=\"12px\" height=\"12px\"/>).",
+      "context": "p"
+    },
+    {
+      "source": "New tracks can be added to the Midi file by clicking <img src=\"tools/add.png\" width=\"12px\" height=\"12px\"/>.",
+      "translation": "Se pueden añadir pistas nuevas al archivo MIDI haciendo clic en <img src=\"tools/add.png\" width=\"12px\" height=\"12px\"/>.",
+      "context": "p"
+    },
+    {
+      "source": "To change the order of the tracks, drag a track to a new place in the list - it lands where the insertion line is drawn, or at the end when you drop it below the last track. Any track can be moved, the first one included.",
+      "translation": "Para cambiar el orden de las pistas, arrastra una pista a un lugar nuevo de la lista: queda donde se dibuja la línea de inserción, o al final si la sueltas debajo de la última pista. Se puede mover cualquier pista, incluida la primera.",
+      "context": "p"
+    },
+    {
+      "source": "<b>The first track holds the song-wide data:</b> tempo changes, time and key signatures, markers, cue points and the copyright notice. When another track becomes the first one - because you move it up, move the first track down or remove the first track - it takes this data over, and everything that belongs to an instrument (notes, program changes, controllers, the track name, lyrics) stays with its track. Saved files keep the song-wide data in their first track, as other programs expect it there.",
+      "translation": "<b>La primera pista contiene los datos de toda la canción:</b> cambios de tempo, indicaciones de compás y armaduras, marcadores, puntos de referencia y el aviso de copyright. Cuando otra pista pasa a ser la primera (porque la subes, bajas la primera pista o quitas la primera pista), asume estos datos, y todo lo que pertenece a un instrumento (notas, cambios de programa, controladores, el nombre de la pista, letras) se queda con su pista. Los archivos guardados mantienen los datos de toda la canción en su primera pista, como esperan otros programas.",
+      "context": "p"
+    },
+    {
+      "source": "In order to mute or hide all tracks at once, the according actions above the track list can be used.",
+      "translation": "Para silenciar u ocultar todas las pistas a la vez, se pueden usar las acciones correspondientes situadas sobre la lista de pistas.",
+      "context": "p"
+    },
+    {
+      "source": "Track Context Menu",
+      "translation": "Menú contextual de pista",
+      "context": "h4"
+    },
+    {
+      "source": "Track context menu",
+      "translation": "Menú contextual de pista",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Right-click a track for the full set of track operations",
+      "translation": "Haz clic derecho en una pista para ver todas las operaciones de pista",
+      "context": "div"
+    },
+    {
+      "source": "Right-clicking a track opens a context menu with the most common track operations, applied to the track under the cursor:",
+      "translation": "Al hacer clic derecho en una pista se abre un menú contextual con las operaciones de pista más habituales, aplicadas a la pista que hay bajo el cursor:",
+      "context": "p"
+    },
+    {
+      "source": "<b>Clone Track</b> - duplicates the track including all of its events, placed right below the original (the song-wide data of the first track is not duplicated)",
+      "translation": "<b>Clonar pista</b>: duplica la pista con todos sus eventos y la coloca justo debajo de la original (los datos de toda la canción de la primera pista no se duplican)",
+      "context": "li",
+      "hints": {
+        "Clone Track": [
+          "Clonar pista"
+        ]
+      }
+    },
+    {
+      "source": "<b>Merge Track Into</b> - moves all of the track's events onto another track and removes the source track (song-wide data stays with the first track)",
+      "translation": "<b>Combinar pista en</b>: mueve todos los eventos de la pista a otra pista y quita la pista de origen (los datos de toda la canción se quedan en la primera pista)",
+      "context": "li",
+      "hints": {
+        "Merge Track Into": [
+          "Combinar pista en"
+        ]
+      }
+    },
+    {
+      "source": "<b>Move Track</b> - moves the track one slot up or down in the list",
+      "translation": "<b>Mover pista</b>: mueve la pista un lugar hacia arriba o hacia abajo en la lista",
+      "context": "li",
+      "hints": {
+        "Move Track": [
+          "Mover pista"
+        ]
+      }
+    },
+    {
+      "source": "<b>Quantize Track</b> - quantizes every note of the track to the current quantization grid",
+      "translation": "<b>Cuantizar pista</b>: cuantiza todas las notas de la pista a la cuadrícula de cuantización actual",
+      "context": "li",
+      "hints": {
+        "Quantize Track": [
+          "Cuantizar pista"
+        ]
+      }
+    },
+    {
+      "source": "<b>Transpose Track</b> - transposes all notes of the track by a chosen interval, or a whole octave up/down",
+      "translation": "<b>Transponer pista</b>: transpone todas las notas de la pista un intervalo elegido, o una octava completa hacia arriba o hacia abajo",
+      "context": "li",
+      "hints": {
+        "Transpose Track": [
+          "Transponer pista"
+        ]
+      }
+    },
+    {
+      "source": "<b>Explode Chords to Tracks</b> / <b>Split Channels to Tracks</b> - runs the split tools on this track",
+      "translation": "<b>Separar acordes en pistas</b> / <b>Dividir canales en pistas</b>: ejecuta las herramientas de división en esta pista",
+      "context": "li",
+      "hints": {
+        "Explode Chords to Tracks": [
+          "Separar acordes en pistas"
+        ],
+        "Split Channels to Tracks": [
+          "Dividir canales en pistas"
+        ]
+      }
+    },
+    {
+      "source": "<b>Select All Events</b> - selects every event of the track",
+      "translation": "<b>Seleccionar todos los eventos</b>: selecciona todos los eventos de la pista",
+      "context": "li",
+      "hints": {
+        "Select All Events": [
+          "Seleccionar todos los eventos"
+        ]
+      }
+    },
+    {
+      "source": "<b>Move Events to Channel</b> - moves the track's events - notes, controllers, pitch bends, aftertouch - onto a chosen MIDI channel; only its program changes stay on their channels, so every channel keeps its instrument",
+      "translation": "<b>Mover eventos al canal</b>: mueve los eventos de la pista (notas, controladores, pitch bends, aftertouch) a un canal MIDI elegido; solo sus cambios de programa se quedan en sus canales, de modo que cada canal conserva su instrumento",
+      "context": "li",
+      "hints": {
+        "Move Events to Channel": [
+          "Mover eventos al canal"
+        ]
+      }
+    },
+    {
+      "source": "<b>Remove Events</b> - clears the track's notes and its other channel events such as program changes, controllers and pitch bends (the track itself, its name and the song-wide data stay)",
+      "translation": "<b>Quitar eventos</b>: borra las notas de la pista y sus demás eventos de canal, como cambios de programa, controladores y pitch bends (la propia pista, su nombre y los datos de toda la canción se conservan)",
+      "context": "li",
+      "hints": {
+        "Remove Events": [
+          "Quitar eventos"
+        ]
+      }
+    },
+    {
+      "source": "<b>Convert Tempo, Preserve Duration</b> - opens the <a href=\"tempo-conversion.html\">tempo conversion</a> scoped to this track",
+      "translation": "<b>Convertir tempo conservando la duración</b>: abre la <a href=\"tempo-conversion.html\">conversión de tempo</a> limitada a esta pista",
+      "context": "li",
+      "hints": {
+        "Convert Tempo, Preserve Duration": [
+          "Convertir tempo conservando la duración"
+        ]
+      }
+    },
+    {
+      "source": "Every operation is a single undo step, and none of them damages the song-wide data, so all of them work on the first track as well.",
+      "translation": "Cada operación es un único paso de deshacer y ninguna daña los datos de toda la canción, así que todas funcionan también en la primera pista.",
+      "context": "p"
+    },
+    {
+      "source": "Please refer to <a href=\"editing-midi-files.html#tracks-and-channels\">Tracks and Channels</a> for more details about the track editor.",
+      "translation": "Consulta <a href=\"editing-midi-files.html#tracks-and-channels\">Pistas y canales</a> para más detalles sobre el editor de pistas.",
+      "context": "p"
+    },
+    {
+      "source": "Channel Editor",
+      "translation": "Editor de canales",
+      "context": "h3"
+    },
+    {
+      "source": "Similar to the track editor, a list of all channels is provided in the channel editor. Channels can be hidden or muted (by clicking <img src=\"tools/visible.png\" width=\"12px\" height=\"12px\"/> and <img src=\"tools/loud.png\" width=\"12px\" height=\"12px\"/>). Moreover, the solo mode (by clicking <img src=\"tools/solo.png\" width=\"12px\" height=\"12px\"/>) can be activated for a specific channel which will make the channel be the only audible channel until the solo mode is deactivated.",
+      "translation": "Igual que en el editor de pistas, el editor de canales ofrece una lista de todos los canales. Los canales se pueden ocultar o silenciar (haciendo clic en <img src=\"tools/visible.png\" width=\"12px\" height=\"12px\"/> y <img src=\"tools/loud.png\" width=\"12px\" height=\"12px\"/>). Además, se puede activar el modo solo (haciendo clic en <img src=\"tools/solo.png\" width=\"12px\" height=\"12px\"/>) en un canal concreto, de modo que ese canal sea el único que se oiga hasta que se desactive el modo solo.",
+      "context": "p"
+    },
+    {
+      "source": "As an instrument (or &quot;voice&quot;) is assigned to each channel at each time, the channels' instruments can be assigned by clicking <img src=\"tools/instrument.png\" width=\"12px\" height=\"12px\"/>. This will open a dialog which lets the user specify the instrument for the given channel.",
+      "translation": "Como a cada canal se le asigna un instrumento (o “voz”) en cada momento, los instrumentos de los canales se pueden asignar haciendo clic en <img src=\"tools/instrument.png\" width=\"12px\" height=\"12px\"/>. Se abre un diálogo en el que el usuario indica el instrumento del canal en cuestión.",
+      "context": "p"
+    },
+    {
+      "source": "Right-clicking a channel opens a context menu with <b>Select All Events</b> (selects everything on the channel), <b>Remove Events</b> (clears the channel) and <b>Convert Tempo, Preserve Duration</b> (opens the <a href=\"tempo-conversion.html\">tempo conversion</a> scoped to this channel).",
+      "translation": "Al hacer clic derecho en un canal se abre un menú contextual con <b>Seleccionar todos los eventos</b> (selecciona todo lo que hay en el canal), <b>Quitar eventos</b> (borra el canal) y <b>Convertir tempo conservando la duración</b> (abre la <a href=\"tempo-conversion.html\">conversión de tempo</a> limitada a este canal).",
+      "context": "p",
+      "hints": {
+        "Select All Events": [
+          "Seleccionar todos los eventos"
+        ],
+        "Remove Events": [
+          "Quitar eventos"
+        ],
+        "Convert Tempo, Preserve Duration": [
+          "Convertir tempo conservando la duración"
+        ]
+      }
+    },
+    {
+      "source": "Channel context menu",
+      "translation": "Menú contextual de canal",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Right-click a channel for channel-wide operations",
+      "translation": "Haz clic derecho en un canal para ver las operaciones que afectan a todo el canal",
+      "context": "div"
+    },
+    {
+      "source": "Please refer to <a href=\"editing-midi-files.html#tracks-and-channels\">Tracks and Channels</a> for more details about the channel editor.",
+      "translation": "Consulta <a href=\"editing-midi-files.html#tracks-and-channels\">Pistas y canales</a> para más detalles sobre el editor de canales.",
+      "context": "p"
+    },
+    {
+      "source": "Event Editor",
+      "translation": "Editor de eventos",
+      "context": "h3"
+    },
+    {
+      "source": "Once one or more events have been selected, the events' data will be visualized inside the event editor. The data is provided as a table containing property-value pairs. Double-clicking inside any value-field will allow the user to modify the propertie's value which will set the new value to all selected events immediately.",
+      "translation": "Cuando se han seleccionado uno o varios eventos, sus datos se muestran en el editor de eventos. Los datos se presentan como una tabla con pares propiedad-valor. Al hacer doble clic en cualquier campo de valor, el usuario puede modificar el valor de la propiedad, y el nuevo valor se aplica de inmediato a todos los eventos seleccionados.",
+      "context": "p"
+    },
+    {
+      "source": "In the case of multiple selected events, the editor will only show the values which are equal for all selected events. Assigning new values to those initially empty values will set the value for all selected events.",
+      "translation": "Si hay varios eventos seleccionados, el editor solo muestra los valores que son iguales en todos ellos. Al asignar valores nuevos a los que inicialmente están vacíos, el valor se aplica a todos los eventos seleccionados.",
+      "context": "p"
+    },
+    {
+      "source": "Status Bar &amp; Chord Detection",
+      "translation": "Barra de estado y detección de acordes",
+      "context": "h3"
+    },
+    {
+      "source": "At the bottom of the editor window, the <b>Status Bar</b> displays contextual information about your current selection and position:",
+      "translation": "En la parte inferior de la ventana del editor, la <b>barra de estado</b> muestra información contextual sobre la selección y la posición actuales:",
+      "context": "p"
+    },
+    {
+      "source": "<b>Cursor position</b> - the measure and beat the cursor sits on and its exact tick, written as",
+      "translation": "<b>Posición del cursor</b>: el compás y el pulso en que está el cursor y su tick exacto, escritos como",
+      "context": "li"
+    },
+    {
+      "source": "<b>Selection size</b> - how many events are selected right now",
+      "translation": "<b>Tamaño de la selección</b>: cuántos eventos hay seleccionados ahora mismo",
+      "context": "li"
+    },
+    {
+      "source": "<b>Chord analysis</b> - automatically detects chords from the selected notes (major, minor, 7th, dim, aug, sus, and more). The field stays empty while the selection contains no notes or forms no chord the detector recognizes",
+      "translation": "<b>Análisis de acordes</b>: detecta automáticamente acordes a partir de las notas seleccionadas (mayor, menor, de séptima, disminuido, aumentado, sus y más). El campo queda vacío mientras la selección no contiene notas o no forma ningún acorde que reconozca el detector",
+      "context": "li"
+    },
+    {
+      "source": "<b>Undo memory</b> - the active document's undo depth and what the undo history costs in memory, see <a href=\"#undo_memory\">below</a>",
+      "translation": "<b>Memoria de deshacer</b>: la profundidad de deshacer del documento activo y lo que cuesta en memoria el historial de deshacer, véase <a href=\"#undo_memory\">más abajo</a>",
+      "context": "li"
+    },
+    {
+      "source": "The details of the selected events themselves - note number, velocity, duration and every other property - are shown in the <a href=\"#event_editor\">event editor</a> on the right.",
+      "translation": "Los detalles de los propios eventos seleccionados (número de nota, velocity, duración y todas las demás propiedades) se muestran en el <a href=\"#event_editor\">editor de eventos</a> de la derecha.",
+      "context": "p"
+    },
+    {
+      "source": "Status bar showing the cursor position, the number of selected events and the detected chord",
+      "translation": "Barra de estado con la posición del cursor, el número de eventos seleccionados y el acorde detectado",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "The status bar with chord detection - selecting notes shows the detected chord name.",
+      "translation": "La barra de estado con detección de acordes: al seleccionar notas, muestra el nombre del acorde detectado.",
+      "context": "p"
+    },
+    {
+      "source": "Undo Memory",
+      "translation": "Memoria de deshacer",
+      "context": "h4"
+    },
+    {
+      "source": "The right-hand end of the status bar carries an undo readout in the form <code>Undo 42 | ~118 MB</code>. It refreshes about once a second and answers the question \"how much undo history has this session piled up?\" without opening a task manager.",
+      "translation": "El extremo derecho de la barra de estado lleva un indicador de deshacer con la forma <code>Undo 42 | ~118 MB</code>. Se actualiza aproximadamente una vez por segundo y responde a la pregunta “¿cuánto historial de deshacer ha acumulado esta sesión?” sin abrir un administrador de tareas.",
+      "context": "p"
+    },
+    {
+      "source": "<b>The count</b> is the <i>active document's</i> undo history - the same list the <b>Protocol</b> panel shows.",
+      "translation": "<b>La cuenta</b> es el historial de deshacer del <i>documento activo</i>, la misma lista que muestra el panel <b>Protocolo</b>.",
+      "context": "li",
+      "hints": {
+        "Protocol": [
+          "Protocolo"
+        ]
+      }
+    },
+    {
+      "source": "<b>The megabytes</b> are an estimate for <i>all open tabs together</i>, across both <a href=\"editor-groups.html\">editor groups</a>. It counts the undo snapshots as the editor takes them, which is why it is prefixed with a tilde: the real memory the process uses is higher, and a task manager will always report more. It is a running total - it does not go down when steps are discarded (a new edit after Undo drops the redo steps, but the figure stays), so read it as an upper bound of what the undo history still holds.",
+      "translation": "<b>Los megabytes</b> son una estimación para <i>todas las pestañas abiertas juntas</i>, en ambos <a href=\"editor-groups.html\">grupos de editores</a>. Cuenta las instantáneas de deshacer tal como las toma el editor, por lo que va precedida de una tilde: la memoria real que usa el proceso es mayor y un administrador de tareas siempre informará de más. Es un total acumulado: no baja cuando se descartan pasos (una edición nueva tras Deshacer descarta los pasos de rehacer, pero la cifra se mantiene), así que léela como un límite superior de lo que el historial de deshacer sigue conteniendo.",
+      "context": "li"
+    },
+    {
+      "source": "The tooltip on the field spells out two things worth knowing:",
+      "translation": "La información emergente del campo explica dos cosas que conviene saber:",
+      "context": "p"
+    },
+    {
+      "source": "<b>The figure does not drop when you press Undo.</b> Undone steps stay in memory so that Redo can bring them back.",
+      "translation": "<b>La cifra no baja al pulsar Deshacer.</b> Los pasos deshechos se quedan en memoria para que Rehacer pueda recuperarlos.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Closing a tab lowers the figure, but not the memory.</b> Only open tabs are counted, while a closed document's history stays allocated until you close the application.",
+      "translation": "<b>Cerrar una pestaña reduce la cifra, pero no la memoria.</b> Solo se cuentan las pestañas abiertas, mientras que el historial de un documento cerrado sigue reservado hasta que cierras la aplicación.",
+      "context": "li"
+    },
+    {
+      "source": "The Protocol list with a run of undo steps above the status bar, whose right-hand field reads Undo 53 | ~8.5 MB next to the recognised chord notes",
+      "translation": "La lista del protocolo con una serie de pasos de deshacer sobre la barra de estado, cuyo campo derecho indica Undo 53 | ~8.5 MB junto a las notas del acorde reconocido",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "The Protocol tab lists the steps; the status bar below counts them and shows the memory they hold - here 53 steps at about 8.5 MB.",
+      "translation": "La pestaña Protocolo enumera los pasos; la barra de estado inferior los cuenta y muestra la memoria que ocupan: aquí, 53 pasos con unos 8,5 MB.",
+      "context": "p"
+    }
+  ]
+}

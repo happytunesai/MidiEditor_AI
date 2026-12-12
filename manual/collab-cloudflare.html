@@ -520,7 +520,7 @@ Collaboration</em> &rarr; <em>Rendezvous URL</em>. Paste your worker URL
 (without <code>/health</code> - just the base, e.g.
 <code>https://midi-rendezvous.your-name.workers.dev</code>). Click
 <em>Test connection</em>. You should see a green &quot;Connection
-looks great&quot;.
+works&quot;.
 <div class="screenshot-single">
     <img src="screenshots/cloudflare_collabsettings_own_url.png" alt="MidiEditor Settings, Collaboration tab, custom rendezvous URL pasted" loading="lazy">
     <div class="caption">Paste your Worker URL into the Rendezvous URL field; close the dialog to save.</div>
@@ -665,7 +665,7 @@ binding wasn't updated. Re-bind to a fresh KV namespace and re-deploy.</li>
 <li><b>Legitimate joiner gets 409</b> - another browser tab is
 holding the same joinerId. Tell the joiner to close any extra tabs /
 copies of MidiEditor and try again. Each fresh client picks a new ID.</li>
-<li><b>Connection Test says &quot;Bad&quot;</b> - either the
+<li><b>Connection Test says &quot;Connection failed&quot;</b> - either the
 rendezvous URL is wrong, the Worker is still deploying (give it 60
 seconds), or DNS hasn't propagated for a custom domain. Open the URL
 in a browser and confirm the JSON appears.</li>

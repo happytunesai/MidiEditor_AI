@@ -1,0 +1,194 @@
+{
+  "language": "de",
+  "page": "midipilot-ffxiv.html",
+  "segments": [
+    {
+      "source": "MidiPilot in FFXIV Bard Mode | MidiEditor AI Manual",
+      "translation": "MidiPilot im FFXIV-Barden-Modus | MidiEditor AI Handbuch",
+      "context": "title"
+    },
+    {
+      "source": "MidiPilot under Final Fantasy XIV Bard Performance rules: the enforced constraints, the six FFXIV tools, arrangement guidance, and the deterministic Fix X|V Channels tool.",
+      "translation": "MidiPilot unter den Regeln der Bard Performance von Final Fantasy XIV: die erzwungenen Einschränkungen, die sechs FFXIV-Tools, Hinweise zum Arrangieren und das deterministische Werkzeug X|V-Kanäle korrigieren.",
+      "context": "meta:description"
+    },
+    {
+      "source": "With the FFXIV checkbox on, MidiPilot works under Final Fantasy XIV Bard Performance rules and gains six FFXIV-specific tools. This page collects what that mode enforces, the arrangement guidance behind it, and the one-click channel fixer that needs no AI call at all.",
+      "translation": "Ist das Kontrollkästchen FFXIV aktiviert, arbeitet MidiPilot nach den Regeln der Bard Performance von Final Fantasy XIV und erhält sechs FFXIV-spezifische Tools. Diese Seite fasst zusammen, was dieser Modus erzwingt, welche Arrangement-Hinweise dahinterstehen und wie die Ein-Klick-Kanalkorrektur funktioniert, die ganz ohne KI-Aufruf auskommt.",
+      "context": "p"
+    },
+    {
+      "source": "When the <b>FFXIV</b> checkbox is enabled, MidiPilot appends additional constraints to the system prompt that enforce Final Fantasy XIV Bard Performance rules. This works with both Simple and Agent mode.",
+      "translation": "Ist das Kontrollkästchen <b>FFXIV</b> aktiviert, hängt MidiPilot zusätzliche Einschränkungen an den Systemprompt an, die die Regeln der Bard Performance von Final Fantasy XIV durchsetzen. Das funktioniert sowohl im Einfach-Modus als auch im Agent-Modus.",
+      "context": "p",
+      "hints": {
+        "FFXIV": [
+          "FFXIV"
+        ]
+      }
+    },
+    {
+      "source": "<b>Agent + FFXIV</b> - the full FFXIV context with detailed guidance, plus <a href=\"midipilot-tools.html#tools\">6 FFXIV-specific tools</a> (<code>validate_ffxiv</code>, <code>delete_ffxiv_collisions</code>, <code>convert_drums_ffxiv</code>, <code>setup_channel_pattern</code>, <code>analyze_voice_load</code>, <code>auto_fit_voice_load</code>)",
+      "translation": "<b>Agent + FFXIV</b> - der volle FFXIV-Kontext mit ausführlichen Hinweisen, dazu <a href=\"midipilot-tools.html#tools\">6 FFXIV-spezifische Tools</a> (<code>validate_ffxiv</code>, <code>delete_ffxiv_collisions</code>, <code>convert_drums_ffxiv</code>, <code>setup_channel_pattern</code>, <code>analyze_voice_load</code>, <code>auto_fit_voice_load</code>)",
+      "context": "li"
+    },
+    {
+      "source": "<b>Simple + FFXIV</b> - a compact FFXIV context that leaves more of the token budget for the answer itself. Includes a warning that large compositions may exceed limits",
+      "translation": "<b>Einfach + FFXIV</b> - ein kompakter FFXIV-Kontext, der mehr vom Token-Budget für die Antwort selbst übrig lässt. Enthält eine Warnung, dass große Kompositionen die Grenzen überschreiten können",
+      "context": "li"
+    },
+    {
+      "source": "You do not have to reach for the checkbox yourself. MidiPilot can switch the mode through the <code>set_ffxiv_mode</code> tool, so &ldquo;prepare this for an FFXIV octet&rdquo; is enough to bring the FFXIV tools and the FFXIV rules into play - both are in effect from the next step of the same request - and <code>get_editor_state</code> reports the current mode back to it as <code>ffxivMode</code>. The checkbox and the tool are the same switch: whichever one is used, the panel, the tool list and any connected <a href=\"mcp-server.html\">MCP client</a> follow along.",
+      "translation": "Du musst das Kontrollkästchen nicht selbst anklicken. MidiPilot kann den Modus über das Tool <code>set_ffxiv_mode</code> umschalten. Deshalb genügt &bdquo;Bereite das für ein FFXIV-Oktett vor&ldquo;, um die FFXIV-Tools und die FFXIV-Regeln ins Spiel zu bringen - beides gilt ab dem nächsten Schritt derselben Anfrage -, und <code>get_editor_state</code> meldet den aktuellen Modus als <code>ffxivMode</code> zurück. Das Kontrollkästchen und das Tool sind derselbe Schalter: Egal, welches du benutzt, das Panel, die Tool-Liste und jeder verbundene <a href=\"mcp-server.html\">MCP-Client</a> ziehen mit.",
+      "context": "p"
+    },
+    {
+      "source": "For octet work that comes up again and again, choose the built-in task <b>FFXIV Octet</b> next to the mode selector of the MidiPilot panel: it turns FFXIV mode on, looks at the piece, proposes the players and instruments for your confirmation and then arranges in a new tab, checks and saves it as its own file - see <a href=\"midipilot-settings.html#tasks\">Tasks</a>.",
+      "translation": "Für Oktett-Arbeit, die immer wieder anfällt, wähle die eingebaute Aufgabe <b>FFXIV Octet</b> neben der Modusauswahl im MidiPilot-Panel: Sie schaltet den FFXIV-Modus ein, sieht sich das Stück an, schlägt dir die Spieler und Instrumente zur Bestätigung vor, arrangiert dann in einem neuen Tab, prüft das Ergebnis und speichert es als eigene Datei - siehe <a href=\"midipilot-settings.html#tasks\">Aufgaben</a>.",
+      "context": "p"
+    },
+    {
+      "source": "Arrangement Guidance",
+      "translation": "Arrangement-Hinweise",
+      "context": "h3"
+    },
+    {
+      "source": "In FFXIV mode MidiPilot works from more than the hard rules. It also carries the craft that separates a merely playable file from an arrangement that sounds like a band, and you will notice it in what it proposes:",
+      "translation": "Im FFXIV-Modus arbeitet MidiPilot nicht nur nach den harten Regeln. Es bringt auch das Handwerk mit, das eine bloß spielbare Datei von einem Arrangement unterscheidet, das nach Band klingt, und du merkst es an dem, was es vorschlägt:",
+      "context": "p"
+    },
+    {
+      "source": "<b>Guitar variants as a musical device</b> - one guitar performer switching from Clean in the verse to Overdriven in the chorus, instead of one sound for the whole song.",
+      "translation": "<b>Gitarrenvarianten als musikalisches Mittel</b> - ein Gitarren-Performer, der in der Strophe von Clean zu Overdriven im Refrain wechselt, statt einen einzigen Klang für den ganzen Song zu verwenden.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Register is a choice</b> - when a part has to be folded into C3-C6, bringing it down is usually the better answer than pushing it up, and the octave is picked deliberately rather than taken as the nearest legal one.",
+      "translation": "<b>Die Lage ist eine Entscheidung</b> - muss eine Stimme in C3-C6 gefaltet werden, ist es meist besser, sie nach unten zu holen, als sie nach oben zu schieben, und die Oktave wird bewusst gewählt statt einfach die nächste erlaubte zu nehmen.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Density is tone</b> - thinning a dense tremolo or 32nd run often sounds better in game, so a reduction may be suggested as a musical decision and not only as a fix for an overflow.",
+      "translation": "<b>Dichte ist Klang</b> - ein dichtes Tremolo oder einen Lauf aus 32steln auszudünnen, klingt im Spiel oft besser. Deshalb kann eine Reduzierung als musikalische Entscheidung vorgeschlagen werden und nicht nur als Mittel gegen einen Überlauf.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Channel sharing is allowed</b> - the game picks instruments by track name, so two performers may share one MIDI channel.",
+      "translation": "<b>Kanäle dürfen geteilt werden</b> - das Spiel wählt Instrumente nach dem Spurnamen, daher dürfen sich zwei Performer einen MIDI-Kanal teilen.",
+      "context": "li"
+    },
+    {
+      "source": "<b>The order of work</b> - arrange first, name every performer track exactly, run <code>setup_channel_pattern</code> last, then validate. Expect the channel setup near the end of a run rather than at the start.",
+      "translation": "<b>Die Reihenfolge der Arbeit</b> - zuerst arrangieren, jede Performer-Spur exakt benennen, <code>setup_channel_pattern</code> zuletzt ausführen, dann prüfen. Rechne damit, dass die Kanaleinrichtung gegen Ende eines Durchlaufs kommt und nicht am Anfang.",
+      "context": "li"
+    },
+    {
+      "source": "External clients get the same guidance from the <code>midi://ffxiv-guide</code> <a href=\"mcp-server.html#resources\">MCP resource</a>.",
+      "translation": "Externe Clients erhalten dieselben Hinweise über die <a href=\"mcp-server.html#resources\">MCP-Ressource</a> <code>midi://ffxiv-guide</code>.",
+      "context": "p"
+    },
+    {
+      "source": "Enforced Rules Overview",
+      "translation": "Übersicht der erzwungenen Regeln",
+      "context": "h3"
+    },
+    {
+      "source": "&#x2705; <b>Note range C3-C6</b> (MIDI 48-84) - strict boundaries, no notes outside",
+      "translation": "&#x2705; <b>Notenbereich C3-C6</b> (MIDI 48-84) - strenge Grenzen, keine Noten außerhalb",
+      "context": "li"
+    },
+    {
+      "source": "&#x2705; <b>Monophonic tracks</b> - one note at a time (Lute/Harp/Piano allow limited chords)",
+      "translation": "&#x2705; <b>Monophone Spuren</b> - jeweils eine Note gleichzeitig (Laute/Harfe/Klavier erlauben begrenzt Akkorde)",
+      "context": "li"
+    },
+    {
+      "source": "&#x2705; <b>Track name = instrument</b> - the track name determines which instrument the bard equips in-game (28 valid names)",
+      "translation": "&#x2705; <b>Spurname = Instrument</b> - der Spurname bestimmt, welches Instrument der Bard im Spiel ausrüstet (28 gültige Namen)",
+      "context": "li"
+    },
+    {
+      "source": "&#x2705; <b>Instrument &rarr; GM program mapping</b> - correct <code>program_change</code> at tick 0 per channel",
+      "translation": "&#x2705; <b>Zuordnung Instrument &rarr; GM-Programm</b> - korrekter <code>program_change</code> bei Tick 0 pro Kanal",
+      "context": "li",
+      "hints": {
+        "Instrument": [
+          "Instrument"
+        ]
+      }
+    },
+    {
+      "source": "&#x2705; <b>Channels are cosmetic</b> - the channel number does not affect the instrument. Unique channels per track are recommended for clean editing, but not required",
+      "translation": "&#x2705; <b>Kanäle sind kosmetisch</b> - die Kanalnummer hat keinen Einfluss auf das Instrument. Eigene Kanäle pro Spur werden für sauberes Bearbeiten empfohlen, sind aber nicht erforderlich",
+      "context": "li"
+    },
+    {
+      "source": "&#x2705; <b>Drums can stay on channel 9</b> - the track name (Bass Drum, Snare Drum, Cymbal, etc.) determines the percussion instrument, not the channel",
+      "translation": "&#x2705; <b>Schlagzeug kann auf Kanal 9 bleiben</b> - der Spurname (Bass Drum, Snare Drum, Cymbal usw.) bestimmt das Schlaginstrument, nicht der Kanal",
+      "context": "li"
+    },
+    {
+      "source": "&#x2705; <b>GM drum conversion</b> - kick &rarr; Bass Drum C4, snare &rarr; Snare C5, hi-hat &rarr; Cymbal C6, crash &rarr; Cymbal C5, toms &rarr; Timpani",
+      "translation": "&#x2705; <b>GM-Schlagzeug-Umwandlung</b> - Kick &rarr; Bass Drum C4, Snare &rarr; Snare C5, Hi-Hat &rarr; Cymbal C6, Crash &rarr; Cymbal C5, Toms &rarr; Timpani",
+      "context": "li"
+    },
+    {
+      "source": "&#x2705; <b>Guitar switches</b> - the only case where channels matter functionally. Each of the 5 variants (Clean, Muted, Overdriven, PowerChords, Special) needs its own channel with <code>program_change</code> at tick 0. Switch sound mid-track by changing the note&rsquo;s channel",
+      "translation": "&#x2705; <b>Gitarrenwechsel</b> - der einzige Fall, in dem Kanäle funktional zählen. Jede der 5 Varianten (Clean, Muted, Overdriven, PowerChords, Special) braucht einen eigenen Kanal mit <code>program_change</code> bei Tick 0. Den Klang wechselst du mitten in der Spur, indem du den Kanal der Note änderst",
+      "context": "li"
+    },
+    {
+      "source": "&#x2705; <b>No pitch bend / no velocity editing</b> - velocity fixed at 100",
+      "translation": "&#x2705; <b>Kein Pitch Bend / keine Anschlagstärken-Bearbeitung</b> - Anschlagstärke fest auf 100",
+      "context": "li"
+    },
+    {
+      "source": "&#x2705; <b>Instrument transposition</b> - native ranges mapped per instrument (e.g., Piano C4-C7 = &minus;1 octave, Tuba C1-C4 = +2 octaves)",
+      "translation": "&#x2705; <b>Instrumenten-Transposition</b> - native Bereiche pro Instrument zugeordnet (z. B. Klavier C4-C7 = &minus;1 Oktave, Tuba C1-C4 = +2 Oktaven)",
+      "context": "li"
+    },
+    {
+      "source": "&#x2705; <b>Track ordering</b> - melodic instruments first, drums at end (highest track indices)",
+      "translation": "&#x2705; <b>Spurreihenfolge</b> - melodische Instrumente zuerst, Schlagzeug am Ende (höchste Spurindizes)",
+      "context": "li"
+    },
+    {
+      "source": "See <a href=\"prompt-examples.html#ffxiv\">FFXIV Prompt Examples</a> for tested prompts.",
+      "translation": "Getestete Prompts findest du unter <a href=\"prompt-examples.html#ffxiv\">FFXIV-Prompt-Beispiele</a>.",
+      "context": "p"
+    },
+    {
+      "source": "The <b>Fix X|V Channels</b> tool provides a <b>one-click, deterministic</b> channel fixer that sets up the complete MidiBard2 channel mapping - no AI calls needed. Find it in the toolbar or via <b>Tools &rarr; Fix X|V Channels</b>.",
+      "translation": "Das Werkzeug <b>X|V-Kanäle korrigieren</b> ist eine <b>deterministische Ein-Klick-Kanalkorrektur</b>, die die komplette Kanalzuordnung von MidiBard2 einrichtet - ganz ohne KI-Aufrufe. Du findest es in der Symbolleiste oder über <b>Werkzeuge &rarr; X|V-Kanäle korrigieren</b>.",
+      "context": "p",
+      "hints": {
+        "Fix X|V Channels": [
+          "X|V-Kanäle korrigieren"
+        ],
+        "Tools": [
+          "Werkzeuge"
+        ]
+      }
+    },
+    {
+      "source": "&#x1F449; <a href=\"ffxiv-channel-fixer.html\"><b>Full documentation: Fix X|V Channels</b></a> - the 5-step algorithm, Rebuild vs Preserve modes, supported instruments, guitar variant switching, before/after screenshots, and tips.",
+      "translation": "&#x1F449; <a href=\"ffxiv-channel-fixer.html\"><b>Vollständige Dokumentation: X|V-Kanäle korrigieren</b></a> - der 5-Schritte-Algorithmus, die Modi Neu aufbauen und Beibehalten, unterstützte Instrumente, Wechsel der Gitarrenvarianten, Vorher-nachher-Screenshots und Tipps.",
+      "context": "p"
+    },
+    {
+      "source": "<a href=\"midipilot-modes.html\">MidiPilot Modes and Conversations</a> - Simple and Agent mode, which FFXIV mode layers its constraints on top of.",
+      "translation": "<a href=\"midipilot-modes.html\">MidiPilot-Modi und Unterhaltungen</a> - Einfach- und Agent-Modus, auf die der FFXIV-Modus seine Einschränkungen aufsetzt.",
+      "context": "li"
+    },
+    {
+      "source": "<a href=\"midipilot-settings.html\">MidiPilot Settings and Providers</a> - where the FFXIV toggle lives alongside the provider and model settings.",
+      "translation": "<a href=\"midipilot-settings.html\">MidiPilot-Einstellungen und Anbieter</a> - wo der FFXIV-Schalter neben den Einstellungen für Anbieter und Modell zu finden ist.",
+      "context": "li"
+    },
+    {
+      "source": "<a href=\"midipilot-tools.html\">MidiPilot AI Tools Reference</a> - the six FFXIV tools in context with the full tool list.",
+      "translation": "<a href=\"midipilot-tools.html\">MidiPilot: Referenz der KI-Tools</a> - die sechs FFXIV-Tools im Zusammenhang mit der vollständigen Tool-Liste.",
+      "context": "li"
+    }
+  ]
+}

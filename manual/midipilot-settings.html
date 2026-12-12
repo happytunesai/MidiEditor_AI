@@ -546,6 +546,11 @@ credits pay for the requests first.
     mode, how much text each one can read, and which thinking levels it has.</li>
 </ol>
 
+<div class="screenshot-single">
+<a href="screenshots/midipilot-settings_huggingface.png" class="lightbox-link"><img src="screenshots/midipilot-settings_huggingface.png" class="lightbox-thumb" alt="The MidiPilot AI settings with the provider Hugging Face, the base URL of its router, the empty field for the access token and a model of the list" loading="lazy"></a>
+<p class="caption">Settings &rarr; MidiPilot AI with the provider <b>Hugging Face</b>: the access token goes into <b>API Key</b>, the line below it names the permission the token needs.</p>
+</div>
+
 <p>
 Hugging Face chooses which of its partners answers. To influence that, add a suffix to the model name:
 <code>:fastest</code>, or the name of a partner.
@@ -590,7 +595,7 @@ and the Song Plan and Transcribe tabs name the device below their model row - ea
 <table>
 <tr><th>Setting</th><th>Description</th></tr>
 <tr><td><b>midi-composer server</b> / <b>Orpheus server</b></td><td>Where the models that do not end in <b>(native)</b> run. Empty, or <b>Default</b>, means the public Hugging Face Space. A local copy of a Space works the same way; enter its address, for example <code>http://127.0.0.1:7861</code>. A Hugging Face address is always used over <code>https</code>, also when it is typed without <code>https://</code>. Plain <code>http</code> is for a server on this PC; a server on another machine, also in your local network, needs an <code>https</code> address - the page says so below the fields. The generated files are fetched from the server you entered and from nowhere else. With such a model the prompt material - the selection or the bars - is sent to that server; a model running on this PC sends nothing anywhere. While a generation runs, the fields wait for it to finish.</td></tr>
-<tr><td><b>Use the token of</b></td><td>Whose Hugging Face token goes with the runs on the Spaces: the <a href="#huggingface">Hugging Face</a> provider's, that of a <a href="#provider-profiles">provider profile</a>, or <b>Nobody (anonymous runs)</b>. A token entered on the MidiPilot AI page is sent to a Space only after you choose it here. The list holds the Hugging Face provider once it has a token, and the saved profiles with the base URL <code>https://router.huggingface.co/v1</code> and a token that starts with <code>hf_</code>. The token is sent over <code>https</code> only, to the Spaces set above and to huggingface.co - never to another server. A read-only token is enough. A chosen profile that has no usable token any more stays in the list, marked as such, and the runs are anonymous until it has one again. Renaming the profile on the MidiPilot AI page keeps the choice; deleting it sets the choice back to nobody.</td></tr>
+<tr><td><b>Use the token of</b></td><td>Whose Hugging Face token goes with the runs on the Spaces: the <a href="#huggingface">Hugging Face</a> provider's, that of a <a href="#provider-profiles">provider profile</a>, or <b>Nobody (anonymous runs)</b>. A token entered on the MidiPilot AI page is sent to a Space only after you choose it here. The list holds the Hugging Face provider once it has a token, and the saved profiles whose base URL is a Hugging Face address (for example <code>https://router.huggingface.co/v1</code>) and whose token starts with <code>hf_</code>. The token is sent over <code>https</code> only, to the Spaces set above and to huggingface.co - never to another server. A read-only token is enough. A chosen profile that has no usable token any more stays in the list, marked as such, and the runs are anonymous until it has one again. Renaming the profile on the MidiPilot AI page keeps the choice; deleting it sets the choice back to nobody.</td></tr>
 <tr><td><b>Let MidiPilot and MCP clients use the generator and the transcriber</b></td><td>Adds the generator and transcription tools to MidiPilot's Agent mode and to connected MCP clients, together with a guide on how to steer the models - see <a href="midipilot-tools.html#generator-tools">Generator and transcription tools</a>. Connected MCP clients are told that the tool list changed. Every generation they start on a Space costs GPU quota; transcribing and comparing run on this PC only.</td></tr>
 <tr><td><b>Run local models on the graphics card when one can</b></td><td>The models on this PC run on an NVIDIA graphics card instead of the processor. The line below names the card or what is missing, and while the card cannot run them the models run on the processor. <b>Check again</b> looks again after you installed a driver, the CUDA Toolkit or cuDNN. See <a href="native-models.html#gpu">Processor or graphics card</a>.</td></tr>
 <tr><td><b>Models on this PC</b></td><td>The folder the models are stored in, with <b>Open folder</b>, the runtime the models run on, and <b>Models&hellip;</b>, which opens the <a href="native-models.html">model manager</a>.</td></tr>
@@ -680,10 +685,20 @@ only the request: &ldquo;do this song&rdquo;. The AI knows the rest.
 <li><b>FFXIV mode</b> - with <b>Turn on FFXIV mode when this task is chosen</b> ticked, choosing the
     task also turns <a href="midipilot-ffxiv.html#ffxiv-mode">FFXIV mode</a> on. Leaving the task leaves
     the mode as it is.</li>
-<li><b>Everywhere</b> - a task is added on top of the mode's prompt and the model's own profile, in
-    Simple, Agent and Creator mode. Connected <a href="mcp-server.html#tasks">MCP clients</a> get the
+<li><b>Everywhere</b> - a task is added on top of the mode's prompt in Simple, Agent and Creator mode;
+    in Simple and Agent mode it also comes on top of the model's own profile. Connected <a href="mcp-server.html#tasks">MCP clients</a> get the
     same instructions.</li>
 </ul>
+
+<div class="screenshot-single">
+<a href="screenshots/midipilot_task-profile.png" class="lightbox-link"><img src="screenshots/midipilot_task-profile.png" class="lightbox-thumb" alt="The Prompt Profiles dialog with the built-in task FFXIV Octet selected: Applies is set to When I choose it as the task, the FFXIV mode box is ticked, the instructions are below" loading="lazy"></a>
+<p class="caption">A task in the Prompt Profiles dialog: <b>Applies</b> is set to <b>When I choose it as the task</b>, the instructions are the prompt text.</p>
+</div>
+
+<div class="screenshot-single">
+<img src="screenshots/midipilot_task-list.png" width="520" alt="The input area of the MidiPilot panel with the mode selector set to Simple and the task list next to it set to FFXIV Octet" loading="lazy">
+<p class="caption">The task list next to the mode selector of the MidiPilot panel.</p>
+</div>
 
 <p>
 The built-in task <b>FFXIV Octet</b> arranges the open piece for a bard ensemble of up to eight

@@ -1,0 +1,241 @@
+{
+  "language": "de",
+  "page": "collab-chat.html",
+  "segments": [
+    {
+      "source": "Chat Side-channel - In-session Text Chat | MidiEditor AI Manual",
+      "translation": "Chat-Nebenkanal - Text-Chat in der Sitzung | MidiEditor AI Handbuch",
+      "context": "title"
+    },
+    {
+      "source": "Lightweight in-session text chat for MidiEditor AI Live Sessions. Talk to your peers without needing a separate Discord or voice channel open.",
+      "translation": "Schlanker Text-Chat für Live-Sitzungen in MidiEditor AI. Sprich mit deinen Teilnehmern, ohne einen separaten Discord- oder Sprachkanal offen zu haben.",
+      "context": "meta:description"
+    },
+    {
+      "source": "&#x1F4AC; In-session Chat",
+      "translation": "&#x1F4AC; Chat in der Sitzung",
+      "context": "h1"
+    },
+    {
+      "source": "The Chat side-channel is a small text-chat panel that lets peers in a Live Session talk to each other without needing a separate Discord, Slack, or voice channel open. It's not a replacement for real chat tools - it's the missing <em>\"is there a way to say something to my session partner without alt-tabbing\"</em> button.",
+      "translation": "Der Chat-Nebenkanal ist ein kleines Text-Chat-Fenster, mit dem Teilnehmer einer Live-Sitzung miteinander sprechen können, ohne einen separaten Discord-, Slack- oder Sprachkanal offen zu haben. Er ersetzt keine richtigen Chat-Werkzeuge - er ist die fehlende Schaltfläche für <em>„Wie sage ich meinem Sitzungspartner etwas, ohne mit Alt+Tab zu wechseln?“</em>",
+      "context": "p"
+    },
+    {
+      "source": "The chat travels over the same wire as MIDI hunks and heartbeats - no new connection, no extra port, no account to register. Works in both <a href=\"collab-lan.html\">LAN</a> and <a href=\"collab-wan.html\">WAN</a> sessions and in both Edit and <a href=\"collab-show-mode.html\">Show</a> modes.",
+      "translation": "Der Chat läuft über dieselbe Leitung wie MIDI-Hunks und Heartbeats - keine neue Verbindung, kein zusätzlicher Port, kein Konto, das du anlegen müsstest. Er funktioniert in <a href=\"collab-lan.html\">LAN</a>- und <a href=\"collab-wan.html\">WAN</a>-Sitzungen sowie im Bearbeitungs- und im <a href=\"collab-show-mode.html\">Präsentationsmodus</a>.",
+      "context": "p"
+    },
+    {
+      "source": "The Chat tab appears in the lower sidebar - next to Tracks, Channels, Protocol, Event, and Collaboration. The tab is hidden when no Live Session is active and shows up automatically as soon as you start or join one.",
+      "translation": "Der Tab Chat erscheint in der unteren Seitenleiste - neben den Tabs Spuren, Kanäle, Protokoll, Ereignis und Zusammenarbeit. Der Tab ist ausgeblendet, solange keine Live-Sitzung aktiv ist, und erscheint automatisch, sobald du eine startest oder ihr beitrittst.",
+      "context": "p"
+    },
+    {
+      "source": "Chat tab open with messages exchanged between two peers, input field with a Send button at the bottom.",
+      "translation": "Geöffneter Tab Chat mit Nachrichten, die zwei Teilnehmer ausgetauscht haben, unten das Eingabefeld mit einer Schaltfläche Senden.",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "A typical chat panel during a session. Your own messages use an accent colour, peers' messages use a neutral one, each line is timestamped in your local timezone.",
+      "translation": "Ein typisches Chat-Fenster während einer Sitzung. Deine eigenen Nachrichten haben eine Akzentfarbe, die der anderen eine neutrale; jede Zeile trägt einen Zeitstempel in deiner lokalen Zeitzone.",
+      "context": "p"
+    },
+    {
+      "source": "Empty state",
+      "translation": "Leerer Zustand",
+      "context": "h3"
+    },
+    {
+      "source": "Empty Chat tab right after session start showing the No chat yet placeholder in the scrollback area and an enabled input field.",
+      "translation": "Leerer Tab Chat direkt nach dem Sitzungsstart: Im Verlaufsbereich steht der Platzhalter Noch kein Chat, das Eingabefeld ist aktiv.",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Right after joining a session: clean scrollback, input ready. Chat history is per-session only - it never persists between sessions.",
+      "translation": "Direkt nach dem Beitritt zu einer Sitzung: leerer Verlauf, Eingabe bereit. Der Chatverlauf gilt nur pro Sitzung - er bleibt nie zwischen Sitzungen erhalten.",
+      "context": "p"
+    },
+    {
+      "source": "Sending a message",
+      "translation": "Eine Nachricht senden",
+      "context": "h2"
+    },
+    {
+      "source": "Click the <b>Chat</b> tab in the lower sidebar (or activate it - the input field auto-focuses on click).",
+      "translation": "Klicke in der unteren Seitenleiste auf den Tab <b>Chat</b> (oder aktiviere ihn - das Eingabefeld erhält beim Klick automatisch den Fokus).",
+      "context": "li",
+      "hints": {
+        "Chat": [
+          "Chat"
+        ]
+      }
+    },
+    {
+      "source": "Type your message in the single-line input box.",
+      "translation": "Tippe deine Nachricht in das einzeilige Eingabefeld.",
+      "context": "li"
+    },
+    {
+      "source": "Press <kbd>Enter</kbd> or click <b>Send</b>.",
+      "translation": "Drücke <kbd>Eingabe</kbd> oder klicke auf <b>Senden</b>.",
+      "context": "li",
+      "hints": {
+        "Send": [
+          "Senden"
+        ]
+      }
+    },
+    {
+      "source": "Your message appears in the scrollback immediately - the local UI appends it optimistically before the wire roundtrip completes, so there's no perceptible lag even on a slow link. The host re-broadcasts to every other peer; your message doesn't echo back to you from the network.",
+      "translation": "Deine Nachricht erscheint sofort im Verlauf - die lokale Oberfläche hängt sie optimistisch an, bevor der Weg über die Leitung abgeschlossen ist, daher gibt es selbst bei einer langsamen Verbindung keine spürbare Verzögerung. Der Host sendet sie an alle anderen Teilnehmer weiter; deine Nachricht kommt nicht aus dem Netz zu dir zurück.",
+      "context": "p"
+    },
+    {
+      "source": "Unread badge + tab blink",
+      "translation": "Ungelesen-Zähler + blinkender Tab",
+      "context": "h2"
+    },
+    {
+      "source": "If a message arrives while you're on a different tab (e.g. you're editing in the Channels or Protocol view), the Chat tab title flips to <code>Chat (N)</code> where N is the unread count, and the tab text blinks in an accent orange every 600&nbsp;ms so it's hard to miss.",
+      "translation": "Trifft eine Nachricht ein, während ein anderer Tab aktiv ist (z. B. du arbeitest in der Ansicht Kanäle oder Protokoll), wechselt der Titel des Tabs Chat zu <code>Chat (N)</code>, wobei N die Zahl der ungelesenen Nachrichten ist, und der Tabtext blinkt alle 600&nbsp;ms in einem Akzent-Orange, damit du ihn nicht übersiehst.",
+      "context": "p"
+    },
+    {
+      "source": "Animated demo: lower tab bar with another tab active while the Chat tab pulses between filled and hollow circle prefixes to show unread messages.",
+      "translation": "Animierte Demo: Die untere Tableiste mit einem anderen aktiven Tab, während der Tab Chat zwischen Präfixen mit gefülltem und hohlem Kreis pulsiert und ungelesene Nachrichten anzeigt.",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Three unread messages waiting. The tab title alternates between &#x25CF; (filled) and &#x25CB; (hollow) every 600&nbsp;ms - width-stable so the layout doesn't shift. Click the Chat tab to clear the badge and stop the blink; both reset on tab activation.",
+      "translation": "Drei ungelesene Nachrichten warten. Der Tabtitel wechselt alle 600&nbsp;ms zwischen &#x25CF; (gefüllt) und &#x25CB; (hohl) - in gleichbleibender Breite, damit sich das Layout nicht verschiebt. Klicke auf den Tab Chat, um den Zähler zu löschen und das Blinken zu stoppen; beides wird beim Aktivieren des Tabs zurückgesetzt.",
+      "context": "p"
+    },
+    {
+      "source": "Limits &amp; safety nets",
+      "translation": "Grenzen &amp; Sicherungen",
+      "context": "h2"
+    },
+    {
+      "source": "The chat is deliberately minimal - the goal is \"Discord circa-2015 minus the persistence\". A few caps are enforced by the host so a buggy client can't flood the session:",
+      "translation": "Der Chat ist bewusst minimal gehalten - das Ziel ist „Discord von etwa 2015, minus die Speicherung“. Einige Obergrenzen setzt der Host durch, damit ein fehlerhafter Client die Sitzung nicht überfluten kann:",
+      "context": "p"
+    },
+    {
+      "source": "Why",
+      "translation": "Warum",
+      "context": "th"
+    },
+    {
+      "source": "Max message size",
+      "translation": "Maximale Nachrichtengröße",
+      "context": "td"
+    },
+    {
+      "source": "4&nbsp;KB UTF-8",
+      "translation": "4&nbsp;KB UTF-8",
+      "context": "td"
+    },
+    {
+      "source": "Stops a copy-paste of an SDP / huge JSON blob from ending up in chat. Multi-paragraph text is fine. Oversize messages are dropped at the host with a diagnostic log entry; the sender's local optimistic append stays visible (but other peers won't see it).",
+      "translation": "Verhindert, dass ein per Kopieren und Einfügen eingefügtes SDP oder ein riesiger JSON-Block im Chat landet. Text über mehrere Absätze ist in Ordnung. Zu große Nachrichten werden beim Host mit einem Diagnoseeintrag verworfen; das lokale optimistische Anhängen beim Absender bleibt sichtbar (aber andere Teilnehmer sehen die Nachricht nicht).",
+      "context": "td"
+    },
+    {
+      "source": "Rate limit",
+      "translation": "Ratenbegrenzung",
+      "context": "td"
+    },
+    {
+      "source": "1 msg / 200&nbsp;ms per sender",
+      "translation": "1 Nachricht / 200&nbsp;ms pro Absender",
+      "context": "td"
+    },
+    {
+      "source": "Per-machine-ID. A spammy client can't drown out conversation. The host's diagnostics log notes any dropped messages.",
+      "translation": "Pro Geräte-ID. Ein Client, der spammt, kann die Unterhaltung nicht übertönen. Das Diagnoseprotokoll des Hosts vermerkt verworfene Nachrichten.",
+      "context": "td"
+    },
+    {
+      "source": "Scrollback",
+      "translation": "Verlauf",
+      "context": "td"
+    },
+    {
+      "source": "500 messages",
+      "translation": "500 Nachrichten",
+      "context": "td"
+    },
+    {
+      "source": "In-memory only. The oldest message rolls off when the cap is reached.",
+      "translation": "Nur im Arbeitsspeicher. Die älteste Nachricht fällt weg, sobald die Obergrenze erreicht ist.",
+      "context": "td"
+    },
+    {
+      "source": "Persistence",
+      "translation": "Speicherung",
+      "context": "td"
+    },
+    {
+      "source": "Chat history is cleared on session end. Not saved to disk, not part of the MIDI sidecar, never reaches the collab log.",
+      "translation": "Der Chatverlauf wird am Ende der Sitzung gelöscht. Er wird nicht auf der Festplatte gespeichert, gehört nicht zur MIDI-Sidecar-Datei und erreicht nie das Protokoll der Zusammenarbeit.",
+      "context": "td"
+    },
+    {
+      "source": "How it composes with Show Mode",
+      "translation": "Zusammenspiel mit dem Präsentationsmodus",
+      "context": "h2"
+    },
+    {
+      "source": "Chat is independent of the hat: <em>any peer can chat at any time</em>, including viewers in Show mode. That's intentional - the main use case for chat alongside Show is \"can you slow that down?\" / \"play from bar 12\" / \"I'm stuck on the F# in bar 5\" while watching a presenter work.",
+      "translation": "Der Chat ist unabhängig vom Bearbeitungsrecht: <em>Jeder Teilnehmer kann jederzeit chatten</em>, auch Zuschauer im Präsentationsmodus. Das ist Absicht - der Hauptanwendungsfall für den Chat neben dem Präsentationsmodus ist „Kannst du das langsamer machen?“ / „Spiel ab Takt 12“ / „Ich komme beim Fis in Takt 5 nicht weiter“, während man einem Präsentator beim Arbeiten zuschaut.",
+      "context": "p"
+    },
+    {
+      "source": "<strong>Chat frames are not subject to the presenter check</strong> Only <code>hunks</code> (MIDI edits) go through the <code>sender == presenterMachineId</code> validation. <code>chat</code> frames are validated independently for size + rate limit only, then re-broadcast to all peers regardless of hat state.",
+      "translation": "<strong>Chat-Frames unterliegen nicht der Prüfung auf den Präsentator</strong> Nur <code>hunks</code> (MIDI-Änderungen) durchlaufen die Prüfung <code>sender == presenterMachineId</code>. <code>chat</code>-Frames werden unabhängig davon nur auf Größe und Rate geprüft und dann unabhängig vom Bearbeitungsrecht an alle Teilnehmer weitergesendet.",
+      "context": "div"
+    },
+    {
+      "source": "Privacy",
+      "translation": "Datenschutz",
+      "context": "h2"
+    },
+    {
+      "source": "Messages travel over the same encrypted WAN transport (DTLS) as MIDI hunks. On LAN, the transport is plain TCP - the same as everything else over your LAN connection. There is currently no end-to-end encryption layered on top.",
+      "translation": "Nachrichten laufen über denselben verschlüsselten WAN-Transport (DTLS) wie MIDI-Hunks. Im LAN ist der Transport unverschlüsseltes TCP - wie alles andere in deiner LAN-Verbindung. Eine zusätzliche Ende-zu-Ende-Verschlüsselung gibt es derzeit nicht.",
+      "context": "li"
+    },
+    {
+      "source": "The host (whoever started the session) sees and re-broadcasts every message - same trust model as the rest of Live Mode.",
+      "translation": "Der Host (wer die Sitzung gestartet hat) sieht jede Nachricht und sendet sie weiter - dasselbe Vertrauensmodell wie im Rest des Live-Modus.",
+      "context": "li"
+    },
+    {
+      "source": "Nothing is saved to disk. Closing the session empties the scrollback. There is no \"chat log\" file.",
+      "translation": "Nichts wird auf der Festplatte gespeichert. Das Schließen der Sitzung leert den Verlauf. Es gibt keine „Chat-Logdatei“.",
+      "context": "li"
+    },
+    {
+      "source": "The chat panel is hidden entirely when no session is active - you cannot accidentally type into it while editing solo.",
+      "translation": "Das Chat-Fenster ist vollständig ausgeblendet, solange keine Sitzung aktiv ist - du kannst also beim Bearbeiten allein nicht versehentlich hineintippen.",
+      "context": "li"
+    },
+    {
+      "source": "<a href=\"collab-show-mode.html\">Show Mode</a> - presentation sessions where the chat is most useful (viewers chatting while watching a presenter work).",
+      "translation": "<a href=\"collab-show-mode.html\">Präsentationsmodus</a> - Präsentationssitzungen, in denen der Chat am nützlichsten ist (Zuschauer chatten, während sie einem Präsentator beim Arbeiten zuschauen).",
+      "context": "li"
+    },
+    {
+      "source": "<a href=\"collab-lan.html\">LAN Live Session</a> / <a href=\"collab-wan.html\">WAN Live Session</a> - the underlying transports the chat travels over.",
+      "translation": "<a href=\"collab-lan.html\">LAN-Live-Sitzung</a> / <a href=\"collab-wan.html\">WAN-Live-Sitzung</a> - die zugrunde liegenden Transporte, über die der Chat läuft.",
+      "context": "li"
+    },
+    {
+      "source": "<a href=\"collab-discord.html\">Discord webhook</a> - the OTHER chat integration: async, public, post-driven (not live conversation).",
+      "translation": "<a href=\"collab-discord.html\">Discord-Webhook</a> - die ANDERE Chat-Anbindung: asynchron, öffentlich, beitragsgesteuert (kein Live-Gespräch).",
+      "context": "li"
+    }
+  ]
+}
