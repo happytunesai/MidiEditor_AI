@@ -231,6 +231,9 @@ QString nativeName(const QString &locale) {
     if (!isValidLocaleName(locale)) {
         return locale;
     }
+    if (locale == QLatin1String("zh_TW")) {
+        return QStringLiteral("繁體中文（中國台灣）");
+    }
     const QLocale loc(locale);
     if (loc.language() == QLocale::C) {
         return locale;
