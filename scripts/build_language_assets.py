@@ -107,7 +107,7 @@ NATIVE_NAMES = {
     "uz": "Oʻzbekcha", "vi": "Tiếng Việt", "zh": "中文",
     # variants
     "pt_BR": "Português (Brasil)", "pt_PT": "Português (Portugal)",
-    "zh_CN": "简体中文", "zh_TW": "繁體中文",
+    "zh_CN": "简体中文", "zh_TW": "繁體中文（中國台灣）",
     "zh_HK": "繁體中文（香港）",
     "es_419": "Español (Latinoamérica)", "es_ES": "Español (España)",
     "es_MX": "Español (México)", "fr_CA": "Français (Canada)",
